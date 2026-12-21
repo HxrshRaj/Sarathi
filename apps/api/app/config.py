@@ -29,7 +29,12 @@ class Settings(BaseSettings):
     # ── datastores ───────────────────────────────────────────────────────────
     database_url: str = "postgresql+asyncpg://sarathi:sarathi@localhost:5432/sarathi"
     database_url_sync: str = "postgresql+psycopg://sarathi:sarathi@localhost:5432/sarathi"
+    # Empty = no Redis: run events, cancel flags and rate limits live in this process.
+    # Only valid together with QUEUE_BACKEND=inline (the single-process free deploy).
     redis_url: str = "redis://localhost:6379/0"
+    # celery: jobs go to the Celery worker through Redis. inline: the API runs them in a
+    # background thread, one at a time (no broker, no second process).
+    queue_backend: Literal["celery", "inline"] = "celery"
 
     # ── security ─────────────────────────────────────────────────────────────
     encryption_key: str = ""  # Fernet key; required outside dev/test
@@ -81,12 +86,19 @@ class Settings(BaseSettings):
     run_workspace_root: str = "/data/workspaces"
     workspace_ttl_h: int = 48
 
+    # ── public demo ──────────────────────────────────────────────────────────
+    demo_run_path: str = ""  # default: packages/evaluation/demo/recorded_run.json
+
     # ── dev ──────────────────────────────────────────────────────────────────
     dev_auth_bypass: bool = False
 
     @property
     def is_production(self) -> bool:
         return self.env == "production"
+
+    @property
+    def uses_redis(self) -> bool:
+        return self.redis_url.strip().lower() not in {"", "none", "off"}
 
     @property
     def cors_origin_list(self) -> list[str]:
@@ -131,6 +143,8 @@ class Settings(BaseSettings):
             problems.append("GEMINI_API_KEY is required when EMBEDDING_PROVIDER=gemini")
         if self.dev_auth_bypass:
             problems.append("DEV_AUTH_BYPASS must be false in production")
+        if self.queue_backend == "celery" and not self.uses_redis:
+            problems.append("REDIS_URL is required when QUEUE_BACKEND=celery")
         return problems
 
 

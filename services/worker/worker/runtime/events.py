@@ -13,6 +13,7 @@ from datetime import UTC, datetime
 
 import redis
 from app.config import get_settings
+from app.services import memory_bus
 
 _REPLAY_MAX = 2000
 _REPLAY_TTL_S = 60 * 60 * 6
@@ -53,6 +54,9 @@ class EventEmitter:
             "data": data or {},
         }
         payload = json.dumps(event)
+        if not get_settings().uses_redis:
+            memory_bus.publish(self.run_id, payload)
+            return
         list_key = f"run:{self.run_id}:events"
         channel = f"run:{self.run_id}:channel"
         try:
@@ -66,6 +70,8 @@ class EventEmitter:
             pass  # event transport is best-effort; DB rows are authoritative
 
     def cancelled(self) -> bool:
+        if not get_settings().uses_redis:
+            return memory_bus.get_flag(f"run:{self.run_id}:cancel")
         try:
             return _r().get(f"run:{self.run_id}:cancel") == "1"
         except redis.RedisError:

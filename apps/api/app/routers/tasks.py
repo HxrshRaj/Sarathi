@@ -27,6 +27,7 @@ from app.schemas.task import (
     TaskOut,
 )
 from app.services import events as event_bus
+from app.services import memory_bus
 from app.services.queue import TASK_RUN, dispatch
 
 router = APIRouter(prefix="/tasks", tags=["tasks"])
@@ -150,12 +151,15 @@ async def run_task(task: TaskDep, db: DbSession, user: CurrentUser) -> RunSummar
 async def cancel_task(task: TaskDep, db: DbSession) -> dict[str, str]:
     run = await _latest_run(db, task.id)
     if run and run.status == RunStatus.RUNNING:
-        # Cooperative cancel: the worker checks this Redis flag between steps.
-        from redis.asyncio import Redis
+        # Cooperative cancel: the worker checks this flag between steps.
+        if get_settings().uses_redis:
+            from redis.asyncio import Redis
 
-        r = Redis.from_url(get_settings().redis_url)
-        await r.set(f"run:{run.id}:cancel", "1", ex=3600)
-        await r.aclose()
+            r = Redis.from_url(get_settings().redis_url)
+            await r.set(f"run:{run.id}:cancel", "1", ex=3600)
+            await r.aclose()
+        else:
+            memory_bus.set_flag(f"run:{run.id}:cancel", 3600)
     task.status = TaskStatus.CANCELLED
     return {"status": "cancelling"}
 

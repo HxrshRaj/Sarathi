@@ -1,4 +1,6 @@
-"""Redis token-bucket rate limiting. Fail-open if Redis is unavailable (logged)."""
+"""Token-bucket rate limiting: in Redis, or in this process when REDIS_URL is empty.
+
+Fail-open if Redis is unavailable (logged)."""
 
 from __future__ import annotations
 
@@ -9,6 +11,7 @@ from redis.asyncio import Redis
 from app.config import get_settings
 from app.errors import RateLimited
 from app.logging import get_logger
+from app.services import memory_bus
 
 log = get_logger("ratelimit")
 
@@ -21,6 +24,8 @@ LIMITS: dict[str, tuple[int, float]] = {
     "repo_index": (5, 5 / 60),
     "task_approve": (10, 10 / 60),
     "evaluation_run": (3, 3 / 60),
+    "demo": (60, 1.0),  # per client IP; the bundle is also cacheable
+    "auth": (20, 20 / 60),  # per client IP, OAuth start/callback
 }
 
 _LUA = """
@@ -51,6 +56,10 @@ def _client() -> Redis:
 async def enforce(bucket: str, identity: str) -> None:
     capacity, refill = LIMITS[bucket]
     key = f"rl:{bucket}:{identity}"
+    if not get_settings().uses_redis:
+        if not memory_bus.buckets.take(key, capacity, refill):
+            raise RateLimited(retry_after_s=max(1, int(1 / refill)))
+        return
     try:
         allowed, _tokens = await _client().eval(_LUA, 1, key, capacity, refill, time.time())
     except Exception as exc:  # noqa: BLE001 - fail open, but record it
