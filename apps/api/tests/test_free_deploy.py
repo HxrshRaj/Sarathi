@@ -280,3 +280,26 @@ async def test_shipped_demo_bundle_if_present_is_valid():
     bundle = DemoBundle.model_validate_json(path.read_text("utf-8"))
     assert bundle.source == "recorded"
     assert bundle.recorded_with.llm_provider != "fake"
+
+
+def test_database_urls_accept_a_pasted_neon_string(monkeypatch):
+    """Neon gives postgresql://...?sslmode=require&channel_binding=require; asyncpg
+    rejects those options, so they are translated, and the sync URL is derived."""
+    from app.config import Settings
+
+    neon = "postgresql://u:p@ep-x-pooler.aws.neon.tech/db?sslmode=require&channel_binding=require"
+    monkeypatch.setenv("DATABASE_URL", neon)
+    monkeypatch.delenv("DATABASE_URL_SYNC", raising=False)
+    s = Settings(_env_file=None)
+    assert s.database_url == "postgresql+asyncpg://u:p@ep-x-pooler.aws.neon.tech/db?ssl=require"
+    assert s.database_url_sync == (
+        "postgresql+psycopg://u:p@ep-x-pooler.aws.neon.tech/db?sslmode=require&channel_binding=require"
+    )
+    # Already driver-qualified URLs are left as they are.
+    monkeypatch.setenv("DATABASE_URL", "postgresql+asyncpg://a:b@h:5432/d")
+    monkeypatch.setenv("DATABASE_URL_SYNC", "postgresql+psycopg://a:b@h:5432/d")
+    s = Settings(_env_file=None)
+    assert (s.database_url, s.database_url_sync) == (
+        "postgresql+asyncpg://a:b@h:5432/d",
+        "postgresql+psycopg://a:b@h:5432/d",
+    )

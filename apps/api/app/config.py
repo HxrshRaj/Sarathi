@@ -7,8 +7,9 @@ from __future__ import annotations
 
 from functools import lru_cache
 from typing import Literal
+from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
-from pydantic import field_validator
+from pydantic import field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 Environment = Literal["development", "test", "production"]
@@ -27,14 +28,26 @@ class Settings(BaseSettings):
     cors_origins: str = "http://localhost:3000"
 
     # ── datastores ───────────────────────────────────────────────────────────
+    # Either may be pasted as a provider gives it (e.g. Neon's
+    # postgresql://...?sslmode=require&channel_binding=require): the scheme and SSL
+    # options are adapted per driver below. Empty DATABASE_URL_SYNC = derived from
+    # DATABASE_URL.
     database_url: str = "postgresql+asyncpg://sarathi:sarathi@localhost:5432/sarathi"
-    database_url_sync: str = "postgresql+psycopg://sarathi:sarathi@localhost:5432/sarathi"
+    database_url_sync: str = ""
     # Empty = no Redis: run events, cancel flags and rate limits live in this process.
     # Only valid together with QUEUE_BACKEND=inline (the single-process free deploy).
     redis_url: str = "redis://localhost:6379/0"
     # celery: jobs go to the Celery worker through Redis. inline: the API runs them in a
     # background thread, one at a time (no broker, no second process).
     queue_backend: Literal["celery", "inline"] = "celery"
+
+    @model_validator(mode="after")
+    def _normalize_database_urls(self) -> Settings:
+        if not self.database_url_sync:
+            self.database_url_sync = self.database_url
+        self.database_url = _for_driver(self.database_url, "asyncpg")
+        self.database_url_sync = _for_driver(self.database_url_sync, "psycopg")
+        return self
 
     # ── security ─────────────────────────────────────────────────────────────
     encryption_key: str = ""  # Fernet key; required outside dev/test
@@ -146,6 +159,22 @@ class Settings(BaseSettings):
         if self.queue_backend == "celery" and not self.uses_redis:
             problems.append("REDIS_URL is required when QUEUE_BACKEND=celery")
         return problems
+
+
+def _for_driver(url: str, driver: str) -> str:
+    """Set the SQLAlchemy driver in the scheme and translate libpq SSL options:
+    asyncpg takes `ssl=<mode>` and rejects `sslmode`/`channel_binding`; psycopg
+    (libpq) understands both as given."""
+    parts = urlsplit(url)
+    if not parts.scheme.startswith(("postgres", "postgresql")):
+        return url
+    query = parse_qsl(parts.query, keep_blank_values=True)
+    if driver == "asyncpg":
+        mode = next((v for k, v in query if k == "sslmode"), None)
+        query = [(k, v) for k, v in query if k not in ("sslmode", "channel_binding")]
+        if mode and not any(k == "ssl" for k, _ in query):
+            query.append(("ssl", mode))
+    return urlunsplit(parts._replace(scheme=f"postgresql+{driver}", query=urlencode(query)))
 
 
 @lru_cache
