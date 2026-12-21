@@ -10,6 +10,7 @@ from app.deps import CurrentUser, DbSession
 from app.errors import BadRequest
 from app.logging import get_logger
 from app.models.user import GithubIdentity, User
+from app.ratelimit import enforce
 from app.schemas.auth import Me
 from app.security.crypto import encrypt
 from app.security.csrf import CSRF_COOKIE, issue_token
@@ -34,8 +35,14 @@ def _set_session_cookies(response: Response, session_id: str) -> None:
     response.set_cookie(CSRF_COOKIE, issue_token(session_id), httponly=False, **common)
 
 
+def _ip(request: Request) -> str:
+    forwarded = request.headers.get("x-forwarded-for", "")
+    return forwarded.split(",")[0].strip() or (request.client.host if request.client else "?")
+
+
 @router.get("/github/start")
-async def github_start() -> RedirectResponse:
+async def github_start(request: Request) -> RedirectResponse:
+    await enforce("auth", _ip(request))
     s = get_settings()
     if not (s.github_client_id and s.github_client_secret):
         raise BadRequest("GitHub OAuth is not configured on this deployment")
@@ -55,6 +62,7 @@ async def github_start() -> RedirectResponse:
 
 @router.get("/github/callback")
 async def github_callback(request: Request, code: str, state: str) -> RedirectResponse:
+    await enforce("auth", _ip(request))
     s = get_settings()
     if request.cookies.get(_STATE_COOKIE) != state:
         raise BadRequest("OAuth state mismatch")

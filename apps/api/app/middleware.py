@@ -6,11 +6,21 @@ import uuid
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.requests import Request
 
+from app.config import get_settings
 from app.logging import correlation_id_var, get_logger
 
 log = get_logger("http")
 
 _HEADER = "x-correlation-id"
+
+# The API serves JSON (and the Swagger page at /api/docs), never pages of its own.
+SECURITY_HEADERS = {
+    "X-Content-Type-Options": "nosniff",
+    "X-Frame-Options": "DENY",
+    "Referrer-Policy": "strict-origin-when-cross-origin",
+    "Cross-Origin-Opener-Policy": "same-origin",
+    "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
+}
 
 
 class CorrelationIdMiddleware(BaseHTTPMiddleware):
@@ -24,6 +34,12 @@ class CorrelationIdMiddleware(BaseHTTPMiddleware):
             correlation_id_var.reset(token)
         elapsed_ms = round((time.perf_counter() - start) * 1000, 1)
         response.headers[_HEADER] = cid
+        for name, value in SECURITY_HEADERS.items():
+            response.headers.setdefault(name, value)
+        if get_settings().is_production:
+            response.headers.setdefault(
+                "Strict-Transport-Security", "max-age=31536000; includeSubDomains"
+            )
         if not request.url.path.endswith(("/health", "/health/ready")):
             log.info(
                 "request",
