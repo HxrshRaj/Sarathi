@@ -1,6 +1,7 @@
-# Render blueprint for the Sarathi backend (API + Celery worker in one free
-# web service). New -> Blueprint -> point at this repo. Fill the `sync: false`
-# secrets in the dashboard afterwards. Frontend deploys separately on Vercel.
+# Render blueprint for the Sarathi backend: one free web service. Jobs run inside the
+# API process (QUEUE_BACKEND=inline), so there is no Celery worker and no Redis.
+# New -> Blueprint -> point at this repo. Fill the `sync: false` secrets in the
+# dashboard afterwards. The frontend deploys separately on Vercel.
 services:
   - type: web
     name: sarathi-api
@@ -15,10 +16,16 @@ services:
         value: "3.11.9"
       - key: ENV
         value: production
-      - key: SANDBOX_DISABLED
+      - key: SANDBOX_DISABLED # no Docker on free hosts: generated code is never run here
         value: "true"
+      - key: QUEUE_BACKEND
+        value: inline
+      - key: REDIS_URL # "none" = events, cancel flags and rate limits stay in-process
+        value: none
+      # The web app proxies /api/* to this service (Vercel rewrite), so cookies are
+      # first-party and SameSite=Lax works. Set "true" only for a split-origin setup.
       - key: CROSS_SITE_COOKIES
-        value: "true"
+        value: "false"
       - key: LLM_PROVIDER
         value: gemini
       - key: LLM_DEFAULT_MODEL
@@ -29,14 +36,12 @@ services:
         value: "768"
       - key: RUN_WORKSPACE_ROOT
         value: /tmp/sarathi-workspaces
-      - key: CODEPILOT_BENCHMARKS_DIR
+      - key: SARATHI_BENCHMARKS_DIR
         value: /opt/render/project/src/packages/evaluation/benchmarks
       # --- fill these in the dashboard (Environment tab) ---
       - key: DATABASE_URL           # postgresql+asyncpg://…  (Neon, pooled, ?sslmode=require)
         sync: false
       - key: DATABASE_URL_SYNC      # postgresql+psycopg://…  (Neon, same creds)
-        sync: false
-      - key: REDIS_URL              # rediss://…  (Upstash)
         sync: false
       - key: ENCRYPTION_KEY         # python -c "from cryptography.fernet import Fernet;print(Fernet.generate_key().decode())"
         sync: false
@@ -48,7 +53,7 @@ services:
         sync: false
       - key: GITHUB_CLIENT_SECRET
         sync: false
-      - key: API_BASE_URL           # https://sarathi-api.onrender.com  (this service's URL)
+      - key: API_BASE_URL           # the WEB origin, e.g. https://<project>.vercel.app (OAuth callback goes through the proxy)
         sync: false
       - key: WEB_BASE_URL           # https://<project>.vercel.app
         sync: false

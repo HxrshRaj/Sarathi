@@ -24,7 +24,7 @@ RUN pip install --upgrade pip \
  && pip install -e "apps/api[worker]" \
  && pip install -e "services/worker"
 
-ENV CODEPILOT_BENCHMARKS_DIR=/srv/packages/evaluation/benchmarks \
+ENV SARATHI_BENCHMARKS_DIR=/srv/packages/evaluation/benchmarks \
     SANDBOX_DISABLED=true \
     RUN_WORKSPACE_ROOT=/tmp/sarathi-workspaces \
     PORT=7860
