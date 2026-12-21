@@ -46,7 +46,10 @@ class WorkspaceFS:
     """Backs the fs tools and accumulates change records for persistence."""
 
     def __init__(self, workspace: Path) -> None:
-        self.workspace = workspace
+        # Resolved once, so paths compare against the same absolute form that
+        # resolve_in_workspace() returns (on Windows a root like /data/workspaces
+        # has no drive letter until resolved, and relative_to() then fails).
+        self.workspace = Path(workspace).resolve()
         self.changes: dict[str, ChangeRecord] = {}
 
     # -- primitives -----------------------------------------------------------

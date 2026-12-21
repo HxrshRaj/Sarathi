@@ -20,7 +20,17 @@ _TIMEOUT = 300
 # under the worker / MCP server, so a helper would hang until the timeout. Fail
 # fast instead (public repos still clone; private repos need an explicit token).
 _NONINTERACTIVE_ENV = {**os.environ, "GIT_TERMINAL_PROMPT": "0", "GCM_INTERACTIVE": "never"}
-_NONINTERACTIVE_ARGS = ["-c", "credential.helper=", "-c", "core.askpass="]
+# core.autocrlf=false: keep the repository's own line endings in the working tree.
+# Git for Windows enables autocrlf system-wide, which turned LF files into CRLF on
+# checkout; the model's exact-match edits (written with \n) then never matched.
+_NONINTERACTIVE_ARGS = [
+    "-c",
+    "credential.helper=",
+    "-c",
+    "core.askpass=",
+    "-c",
+    "core.autocrlf=false",
+]
 
 
 class GitError(RuntimeError):
