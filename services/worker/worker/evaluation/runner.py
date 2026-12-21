@@ -246,6 +246,19 @@ def _sandbox_or_none(language: str) -> SandboxRunner | None:
         return None
 
 
+_COMPILE_CHECK = (
+    "import pathlib,sys\n"
+    "bad = []\n"
+    "for p in pathlib.Path('.').rglob('*.py'):\n"
+    "    try:\n"
+    "        compile(p.read_bytes(), str(p), 'exec')\n"
+    "    except SyntaxError as e:\n"
+    "        bad.append(f'{p}: {e}')\n"
+    "print('\\n'.join(bad))\n"
+    "sys.exit(1 if bad else 0)\n"
+)
+
+
 def _grade(bench: Benchmark, workspace: Path | None) -> dict:
     out = {"build_ok": False, "lint_ok": False, "hidden_tests_ok": False, "regression_ok": False}
     if workspace is None or not workspace.exists():
@@ -269,16 +282,9 @@ def _grade(bench: Benchmark, workspace: Path | None) -> dict:
         except SandboxError:
             return 1
 
-    out["build_ok"] = (
-        _run(
-            [
-                "python",
-                "-c",
-                "import compileall,sys; sys.exit(0 if compileall.compile_dir('.', quiet=1) else 1)",
-            ]
-        )
-        == 0
-    )
+    # Compile every file in memory: the sandbox mounts the workspace read-only, so
+    # compileall (which writes __pycache__) failed this gate for every run.
+    out["build_ok"] = _run(["python", "-c", _COMPILE_CHECK]) == 0
     out["lint_ok"] = (
         _run(["ruff", "check", "."]) == 0 or _run(["python", "-m", "pyflakes", "."]) == 0
     )
