@@ -1,10 +1,17 @@
 "use client";
 
-import { API_BASE, useMe } from "@/lib/api";
+import { useQueryClient } from "@tanstack/react-query";
+
+import { API_BASE, ApiError, api, useMe } from "@/lib/api";
 
 export function UserBadge() {
-  const { data: me, isError } = useMe();
+  const qc = useQueryClient();
+  const { data: me, error, isError } = useMe();
   if (isError) {
+    if (!(error instanceof ApiError)) {
+      // Network error: most often the free API server waking up (see WakeBanner).
+      return <span className="text-xs text-muted">API unavailable</span>;
+    }
     return (
       <a className="btn" href={`${API_BASE}/api/auth/github/start`}>
         Sign in with GitHub
@@ -19,11 +26,17 @@ export function UserBadge() {
       )}
       <span className="text-muted">{me.login}</span>
       {me.auth_mode === "github" && (
-        <form action={`${API_BASE}/api/auth/logout`} method="post">
-          <button className="text-xs text-muted hover:text-white" type="submit">
-            logout
-          </button>
-        </form>
+        <button
+          className="text-xs text-muted hover:text-white"
+          onClick={async () => {
+            // A plain form can't send the X-CSRF-Token header the API requires.
+            await api.logout().catch(() => undefined);
+            qc.clear();
+            window.location.href = "/";
+          }}
+        >
+          logout
+        </button>
       )}
     </div>
   );

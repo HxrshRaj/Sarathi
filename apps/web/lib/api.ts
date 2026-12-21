@@ -82,6 +82,7 @@ export const api = {
   runEvaluation: (payload: Record<string, unknown>) =>
     request<Evaluation>("/evaluations/run", { method: "POST", body: JSON.stringify(payload) }),
   pullRequests: () => request<Record<string, unknown>[]>("/pull-requests"),
+  logout: () => request<void>("/auth/logout", { method: "POST" }),
 };
 
 export function setCsrf(token: string) {

@@ -4,6 +4,7 @@ import Link from "next/link";
 import "./globals.css";
 import { Providers } from "@/components/providers";
 import { UserBadge } from "@/components/user-badge";
+import { WakeBanner } from "@/components/wake";
 
 export const metadata: Metadata = {
   title: "Sarathi",
@@ -11,6 +12,7 @@ export const metadata: Metadata = {
 };
 
 const NAV = [
+  ["Demo", "/demo"],
   ["Dashboard", "/dashboard"],
   ["Repositories", "/repositories"],
   ["Tasks", "/tasks"],
@@ -25,14 +27,15 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body className="min-h-screen">
         <Providers>
           <div className="mx-auto flex min-h-screen max-w-[1200px] flex-col">
-            <header className="flex items-center justify-between border-b border-border px-6 py-3">
-              <div className="flex items-center gap-6">
-                <Link href="/dashboard" className="font-mono text-sm font-bold text-accent">
+            <WakeBanner />
+            <header className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-4 py-3 sm:px-6">
+              <div className="flex min-w-0 flex-wrap items-center gap-x-6 gap-y-2">
+                <Link href="/" className="font-mono text-sm font-bold text-accent">
                   ▲ Sarathi
                 </Link>
-                <nav className="flex gap-4 text-sm text-muted">
+                <nav className="-mx-1 flex max-w-full gap-4 overflow-x-auto px-1 text-sm text-muted">
                   {NAV.map(([label, href]) => (
-                    <Link key={href} href={href} className="hover:text-white">
+                    <Link key={href} href={href} className="whitespace-nowrap hover:text-white">
                       {label}
                     </Link>
                   ))}
@@ -40,7 +43,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
               </div>
               <UserBadge />
             </header>
-            <main className="flex-1 px-6 py-6">{children}</main>
+            <main className="min-w-0 flex-1 px-4 py-6 sm:px-6">{children}</main>
             <footer className="border-t border-border px-6 py-3 text-xs text-muted">
               Controlled autonomy · sandboxed execution · no fabricated metrics
             </footer>
