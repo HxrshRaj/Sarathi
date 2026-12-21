@@ -11,10 +11,45 @@ result, shows you the diff, and — with your approval — opens a pull request.
 It is deliberately **not** "give an LLM a shell". Every dangerous operation goes
 through an allowlisted, validated, sandboxed, audited path.
 
-> Status: this is a from‑scratch build. The full pipeline is implemented; a few
-> leaf features are marked `NotImplementedError` with docstrings rather than
-> mocked (see [docs/ROADMAP.md](docs/ROADMAP.md)). **Nothing in the UI shows
-> fabricated metrics or fake agent activity.**
+**Live:** https://sarathi-web-delta.vercel.app · **Demo (no login):** https://sarathi-web-delta.vercel.app/demo · **API health:** https://sarathi-api.onrender.com/api/health/ready
+
+## Try it in 3 steps
+
+1. Open the **[demo](https://sarathi-web-delta.vercel.app/demo)**. No account is needed. It replays a real run on a small shop backend whose discount code takes $20 off instead of 20%.
+2. Step through **Plan → Retrieve → Edit → Tests → Diff → Approve**. You see the plan the agent wrote, the code chunks retrieval picked and why, the edit, the sandboxed test runs, the diff and the review scores. Approving in the demo explains what would happen and pushes nothing.
+3. **Sign in with GitHub**, connect one of your repositories, index it and give Sarathi a task. On the free deploy, tests are reported as *blocked*, because there is no sandbox there.
+
+The free backend sleeps after 15 idle minutes. The first request then takes about a minute, and the site shows a banner while it wakes.
+
+## What's real and what's simulated
+
+| | Live deploy | Local `docker compose` |
+|---|---|---|
+| Demo at `/demo` | **Recorded.** A real run, replayed. Banner shows the date, model and sandbox mode; nothing runs live | same bundle |
+| LLM agents on your own repo | **Real**, Gemini free tier (default; Anthropic and an offline fake provider also built in) | real, or `LLM_PROVIDER=fake` offline |
+| Code retrieval (dense + lexical + symbol, RRF) | **Real**, with offline `hash` embeddings on the free deploy | real, Gemini or local embeddings |
+| Running tests on generated code | **Not run.** No sandbox on free hosts, so the step reports *blocked*. No public code execution | **real**, in a locked-down Docker sandbox |
+| Pull requests | **Real**, only after you approve | real |
+| `FakeProvider` | never used live | a labelled test double for CI and offline dev; makes no edits |
+| Metrics on the dashboard | only from your real runs; empty until you have some | same |
+
+## Architecture
+
+```mermaid
+flowchart LR
+    B([Browser]) --> V[Vercel<br/>Next.js]
+    V -- "/api/* rewrite<br/>(first-party cookies)" --> A[Render free<br/>FastAPI]
+    A -- "inline job thread" --> O[Orchestrator<br/>plan → retrieve → edit → test → repair → security → review]
+    O --> L[Gemini API]
+    O --> DB[(Neon Postgres<br/>pgvector + tsvector + trigram)]
+    A --> DB
+    A -- "SSE run events<br/>(in-process bus)" --> V
+    O -. "local only" .-> S[Docker sandbox<br/>no network, non-root]
+    A -- "after approval" --> G[GitHub API<br/>branch + PR]
+    D[/recorded_run.json/] --> A
+```
+
+Locally, `docker compose` runs the same API with a separate Celery worker, Redis for events, cancel flags and rate limits, and the Docker sandbox. On the free deploy, `QUEUE_BACKEND=inline` and `REDIS_URL=none` put all of that in one process. Details: [docs/DEPLOY.md](docs/DEPLOY.md).
 
 ---
 
@@ -23,8 +58,8 @@ through an allowlisted, validated, sandboxed, audited path.
 | Area | Implemented |
 |---|---|
 | **Frontend** | Next.js 15 / React 19 / TS / Tailwind. Dashboard, Repositories, Tasks, live Agent Run view (SSE), GitHub‑style diff viewer, Evaluations, Pull Requests, Settings. |
-| **API** | FastAPI + async SQLAlchemy 2 + Alembic. GitHub OAuth + server sessions + CSRF, row‑level authz (cross‑tenant → 404), typed error envelope, correlation IDs, Redis token‑bucket rate limits, Prometheus metrics. |
-| **Worker** | Celery. Task orchestrator state machine, cooperative cancel, per‑run budgets (tokens / cost / iterations / runtime). |
+| **API** | FastAPI + async SQLAlchemy 2 + Alembic. GitHub OAuth + server sessions + CSRF, row‑level authz (cross‑tenant → 404), typed error envelope, correlation IDs, token‑bucket rate limits (Redis, or in‑process), security headers, Prometheus metrics, `/api/health` + `/api/health/ready`. |
+| **Worker** | Celery, or an in‑process job thread on the free deploy (`QUEUE_BACKEND=inline`). Task orchestrator state machine, cooperative cancel, per‑run budgets (tokens / cost / iterations / runtime). |
 | **Agents** | RepoAnalyzer · Planner · Retriever · Coder · Tester · Debugger (repair loop, capped) · Security · Reviewer. Each returns a validated Pydantic model via a forced tool, with validate → repair → typed‑fail. |
 | **LLM layer** | `LLMProvider` ABC. `GeminiProvider` (default, `gemini-3.5-flash`, `google-genai`) + `AnthropicProvider` + `FakeProvider` (deterministic, offline, for CI/dev/demo). Pydantic→Gemini schema converter for function calling. Token & cost tracking, retries, timeouts. |
 | **Code intelligence** | Clone → language detection → structure‑aware chunking (`ast` for Python, brace‑scan for JS/TS, line windows fallback) → secret redaction → embeddings → pgvector. Hybrid retrieval: dense (pgvector cosine) + lexical (`tsvector`) + symbol (trigram), fused with Reciprocal Rank Fusion, packed to a token budget. |
@@ -108,8 +143,12 @@ make test            # api + worker + web
 # or individually:
 cd apps/api && pytest -q          # DB‑backed tests skip if Postgres is unreachable
 cd services/worker && pytest -q   # pure‑logic: path jail, secrets, chunker, tools, budget, sandbox flags, prompt safety
-pnpm --filter sarathi-web test  # diff renderer unit tests
+pnpm --filter sarathi-web test  # diff renderer + demo stage unit tests
 ```
+
+Current counts (local run, Postgres 16 + pgvector): **API 27 passed, 1 skipped**
+(the shipped demo bundle check skips until a recording is committed), **worker 63 passed,
+3 skipped** (MCP checks that need an indexed repository), **web 9 passed**.
 
 CI runs all of the above against a real `pgvector` service plus `bandit`,
 `pip-audit`, `gitleaks`, and a Docker build.
@@ -240,6 +279,10 @@ docker-compose.yml
 ---
 
 ## Known limitations (documented, not hidden)
+
+- **The free deploy never runs generated code.** There is no sandbox there, so test steps report *blocked*, and the demo is a recording, labelled as one.
+- **One job at a time on the free deploy**, in the API process. A restart (deploy, or Render recycling the instance) fails the run in flight; it is marked failed on the next boot. Rate limits and live run events also reset on restart. The database rows stay the source of truth.
+- **Gemini free tier:** about 20 requests a day on `gemini-3.5-flash`, and one agent run uses 15–30. Expect quota errors after a run or two a day.
 
 - Sandbox isolation uses Docker namespaces (a soft boundary). The `SandboxRunner`
   interface is built so a gVisor / Kata / Firecracker backend is a drop‑in swap
