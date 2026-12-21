@@ -39,9 +39,7 @@ services:
       - key: SARATHI_BENCHMARKS_DIR
         value: /opt/render/project/src/packages/evaluation/benchmarks
       # --- fill these in the dashboard (Environment tab) ---
-      - key: DATABASE_URL           # postgresql+asyncpg://…  (Neon, pooled, ?sslmode=require)
-        sync: false
-      - key: DATABASE_URL_SYNC      # postgresql+psycopg://…  (Neon, same creds)
+      - key: DATABASE_URL           # Neon connection string, pasted as Neon shows it (the sync URL is derived)
         sync: false
       - key: ENCRYPTION_KEY         # python -c "from cryptography.fernet import Fernet;print(Fernet.generate_key().decode())"
         sync: false

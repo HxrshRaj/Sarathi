@@ -146,9 +146,15 @@ cd services/worker && pytest -q   # pure‑logic: path jail, secrets, chunker, t
 pnpm --filter sarathi-web test  # diff renderer + demo stage unit tests
 ```
 
-Current counts (local run, Postgres 16 + pgvector): **API 27 passed, 1 skipped**
-(the shipped demo bundle check skips until a recording is committed), **worker 63 passed,
-3 skipped** (MCP checks that need an indexed repository), **web 9 passed**.
+Current counts (local run, Postgres 16 + pgvector): **API 29 passed**, **worker 65
+passed, 3 skipped** (MCP checks that need an indexed repository, and a symlink test
+Windows doesn't allow), **web 9 passed**.
+
+The shipped demo (`packages/evaluation/demo/recorded_run.json`) was recorded on
+2026-12-21 with Gemini 2.5 Flash and the Docker sandbox: all 8 agents succeeded and
+the harness gates passed (build, lint, hidden tests, security; judge score 100), for
+$0.0036. It ran with `--max-iterations 5`: the benchmark's default budget of 12 agent
+turns ran out before the reviewer finished.
 
 CI runs all of the above against a real `pgvector` service plus `bandit`,
 `pip-audit`, `gitleaks`, and a Docker build.

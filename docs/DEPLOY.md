@@ -27,9 +27,10 @@ Render free sleeps after 15 idle minutes, and the first request then takes about
 
 ## 1. Postgres: Neon
 
-neon.tech → **New project** → copy the connection string twice. The credentials are the same, only the driver prefix differs. Keep `?sslmode=require`:
-- `DATABASE_URL` = `postgresql+asyncpg://USER:PASS@HOST/DB?sslmode=require`
-- `DATABASE_URL_SYNC` = `postgresql+psycopg://USER:PASS@HOST/DB?sslmode=require`
+neon.tech → **New project** → **Connect** → copy the connection string and paste it as
+`DATABASE_URL` exactly as Neon shows it (`postgresql://…?sslmode=require&channel_binding=require`).
+The app sets the driver per connection (asyncpg for the API, psycopg for migrations)
+and translates the SSL options; `DATABASE_URL_SYNC` can be left unset.
 
 The start script runs `alembic upgrade head` on every deploy, which also creates the pgvector extension.
 
@@ -86,7 +87,7 @@ docker compose --profile sandbox-images build      # sandbox-python / sandbox-no
 docker compose up -d postgres redis                # or any pgvector Postgres
 cd apps/api && alembic upgrade head && cd ../..
 # with GEMINI_API_KEY set, LLM_PROVIDER=gemini, EMBEDDING_PROVIDER=hash
-python -m worker.demo --benchmark fix-discount-total --model gemini-3.5-flash
+python -m worker.demo --benchmark fix-discount-total --model gemini-2.5-flash --max-iterations 5
 git add packages/evaluation/demo/recorded_run.json
 ```
 
