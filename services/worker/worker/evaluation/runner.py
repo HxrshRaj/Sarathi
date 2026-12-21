@@ -190,6 +190,8 @@ def _run_one(evaluation_id: str, bench: Benchmark, model: str) -> dict:
             "judge_score": judge,
             "cost_usd": run_cost,
             "detail": {
+                "run_id": run_id,
+                "task_id": task_id,
                 "run_status": run_status,
                 "changed_files": [c.path for c in changes],
                 "gates": gates,

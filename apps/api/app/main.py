@@ -15,6 +15,7 @@ from app.middleware import CorrelationIdMiddleware
 from app.routers import (
     auth,
     dashboard,
+    demo,
     evaluations,
     health,
     pull_requests,
@@ -36,6 +37,13 @@ async def lifespan(_app: FastAPI):
             log.error("config_problem", problem=p)
         raise RuntimeError(f"Refusing to start: {problems}")
     log.info("api_starting", version=__version__, env=settings.env)
+    if settings.queue_backend == "inline":
+        from app.services.queue import fail_interrupted_runs
+
+        try:
+            await fail_interrupted_runs()
+        except Exception as exc:  # noqa: BLE001 - never block boot on the sweep
+            log.error("interrupted_run_sweep_failed", error=str(exc))
     yield
     log.info("api_stopping")
 
@@ -70,6 +78,7 @@ def create_app() -> FastAPI:
     app.include_router(runs.router, prefix=api)
     app.include_router(evaluations.router, prefix=api)
     app.include_router(pull_requests.router, prefix=api)
+    app.include_router(demo.router, prefix=api)
 
     @app.get("/api/metrics", include_in_schema=False)
     async def metrics() -> Response:
