@@ -48,20 +48,20 @@ Render dashboard → **New → Blueprint** → pick this repository. It reads `r
 | `API_BASE_URL` | **the web origin**, `https://<project>.vercel.app`: GitHub calls back through the Vercel proxy |
 | `WEB_BASE_URL`, `CORS_ORIGINS` | `https://<project>.vercel.app` |
 
-The service refuses to start in production if a required value is missing, and the log says which. Check `https://sarathi-api.onrender.com/api/health/ready`: you should see `database: ok`, `redis: not used (in-process)`, `queue: inline` and `llm_key: present`.
+The service refuses to start in production if a required value is missing, and the log says which. Check `https://sarathi-api-04cs.onrender.com/api/health/ready`: you should see `database: ok`, `redis: not used (in-process)`, `queue: inline` and `llm_key: present`.
 
 ## 3. Vercel (frontend)
 
 **New Project** → import the repository.
 - **Root Directory:** `apps/web`. Framework: Next.js (detected).
-- **Env:** `API_INTERNAL_BASE_URL` = `https://sarathi-api.onrender.com`. Leave `NEXT_PUBLIC_API_BASE_URL` **unset**.
+- **Env:** `API_INTERNAL_BASE_URL` = `https://sarathi-api-04cs.onrender.com`. Leave `NEXT_PUBLIC_API_BASE_URL` **unset**.
 
 With `API_INTERNAL_BASE_URL` set, `next.config.mjs` rewrites `/api/*` to Render. The browser then only talks to the Vercel origin, so the session cookie is first-party (`SameSite=Lax; Secure`). That still works in browsers that block third-party cookies (Safari, Firefox strict mode), where a split-origin setup breaks sign-in. The rewrite is read at **build** time: redeploy after changing it.
 
 <details>
 <summary>Split-origin alternative (no proxy)</summary>
 
-Set `NEXT_PUBLIC_API_BASE_URL=https://sarathi-api.onrender.com` on Vercel, then on Render set `API_BASE_URL=https://sarathi-api.onrender.com` and `CROSS_SITE_COOKIES=true` (`SameSite=None; Secure`). The GitHub callback is then `https://sarathi-api.onrender.com/api/auth/github/callback`. Sign-in fails in browsers that block third-party cookies.
+Set `NEXT_PUBLIC_API_BASE_URL=https://sarathi-api-04cs.onrender.com` on Vercel, then on Render set `API_BASE_URL=https://sarathi-api-04cs.onrender.com` and `CROSS_SITE_COOKIES=true` (`SameSite=None; Secure`). The GitHub callback is then `https://sarathi-api-04cs.onrender.com/api/auth/github/callback`. Sign-in fails in browsers that block third-party cookies.
 </details>
 
 ## 4. GitHub OAuth app

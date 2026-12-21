@@ -11,7 +11,7 @@ result, shows you the diff, and — with your approval — opens a pull request.
 It is deliberately **not** "give an LLM a shell". Every dangerous operation goes
 through an allowlisted, validated, sandboxed, audited path.
 
-**Live:** https://sarathi-web-delta.vercel.app · **Demo (no login):** https://sarathi-web-delta.vercel.app/demo · **API health:** https://sarathi-api.onrender.com/api/health/ready
+**Live:** https://sarathi-web-delta.vercel.app · **Demo (no login):** https://sarathi-web-delta.vercel.app/demo · **API health:** https://sarathi-api-04cs.onrender.com/api/health/ready
 
 ## Try it in 3 steps
 
