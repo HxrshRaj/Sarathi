@@ -56,7 +56,7 @@ The service refuses to start in production if a required value is missing, and t
 - **Root Directory:** `apps/web`. Framework: Next.js (detected).
 - **Env:** `API_INTERNAL_BASE_URL` = `https://sarathi-api-04cs.onrender.com`. Leave `NEXT_PUBLIC_API_BASE_URL` **unset**.
 
-With `API_INTERNAL_BASE_URL` set, `next.config.mjs` rewrites `/api/*` to Render. The browser then only talks to the Vercel origin, so the session cookie is first-party (`SameSite=Lax; Secure`). That still works in browsers that block third-party cookies (Safari, Firefox strict mode), where a split-origin setup breaks sign-in. The rewrite is read at **build** time: redeploy after changing it.
+With `API_INTERNAL_BASE_URL` set, `next.config.mjs` rewrites `/api/*` to Render. The browser then only talks to the Vercel origin, so the session cookie is first-party (`SameSite=Lax; Secure`). That still works in browsers that block third-party cookies (Safari, Firefox strict mode), where a split-origin setup breaks sign-in. The rewrite is read at **build** time: redeploy after changing it. A leftover `NEXT_PUBLIC_API_BASE_URL` overrides the rewrite on the client: delete it, then redeploy.
 
 <details>
 <summary>Split-origin alternative (no proxy)</summary>
