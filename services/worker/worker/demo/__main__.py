@@ -14,6 +14,7 @@ bundle can't quietly claim more than happened.
 from __future__ import annotations
 
 import argparse
+import dataclasses
 import json
 import sys
 import uuid
@@ -48,6 +49,12 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--out", default="packages/evaluation/demo/recorded_run.json")
     parser.add_argument("--allow-fake", action="store_true", help="for testing the recorder only")
     parser.add_argument("--allow-no-sandbox", action="store_true")
+    parser.add_argument(
+        "--max-iterations",
+        type=int,
+        default=None,
+        help="override the benchmark's max_iterations for this recording (stored in the bundle)",
+    )
     args = parser.parse_args(argv)
 
     settings = get_settings()
@@ -58,6 +65,8 @@ def main(argv: list[str] | None = None) -> int:
     if bench is None:
         print(f"No benchmark {args.benchmark!r} in set {args.set!r}", file=sys.stderr)
         return 2
+    if args.max_iterations:
+        bench = dataclasses.replace(bench, max_iterations=args.max_iterations)
     sandbox = "disabled" if settings.sandbox_disabled else "docker"
     if sandbox == "docker" and not _sandbox_image_present():
         sandbox = "unavailable"

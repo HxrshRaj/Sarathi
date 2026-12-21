@@ -308,7 +308,8 @@ export default function DemoPage() {
         <span className="font-mono">
           {data.recorded_with.llm_provider}/{data.recorded_with.model}
         </span>
-        . Nothing runs live here: the public deploy has no code sandbox.
+        {data.recorded_with.max_iterations ? ` (max_iterations ${data.recorded_with.max_iterations})` : ""}. Nothing
+        runs live here: the public deploy has no code sandbox.
       </div>
 
       <div>

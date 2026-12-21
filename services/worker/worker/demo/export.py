@@ -146,6 +146,7 @@ def build_bundle(
             sandbox=sandbox,
             sarathi_version=__version__,
             git_commit=_git_commit(),
+            max_iterations=task.max_iterations,
         ),
         benchmark_id=benchmark_id,
         task=DemoTask(

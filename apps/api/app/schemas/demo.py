@@ -25,6 +25,8 @@ class RecordedWith(BaseModel):
     sandbox: str  # "docker" when tests really ran; "disabled" otherwise
     sarathi_version: str
     git_commit: str | None = None
+    # The task's max_iterations; the run may use up to max(6, 4 x this) agent turns.
+    max_iterations: int | None = None
 
 
 class DemoTask(BaseModel):

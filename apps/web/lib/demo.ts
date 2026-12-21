@@ -62,6 +62,7 @@ export interface DemoBundle {
     sandbox: string;
     sarathi_version: string;
     git_commit?: string | null;
+    max_iterations?: number | null;
   };
   benchmark_id: string;
   task: { title: string; description: string; branch: string; autonomy: string; repository: string };
