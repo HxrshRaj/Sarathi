@@ -146,9 +146,9 @@ cd services/worker && pytest -q   # pure‑logic: path jail, secrets, chunker, t
 pnpm --filter sarathi-web test  # diff renderer + demo stage unit tests
 ```
 
-Current counts (local run, Postgres 16 + pgvector): **API 29 passed**, **worker 65
-passed, 3 skipped** (MCP checks that need an indexed repository, and a symlink test
-Windows doesn't allow), **web 9 passed**.
+Current counts: **API 29 passed** and **worker 115 passed, 2 skipped** in CI (the skipped
+checks need an indexed repository), **web 9 passed**. On top of that, CI runs 28 red-team
+attacks through promptfoo.
 
 The shipped demo (`packages/evaluation/demo/recorded_run.json`) was recorded on
 2026-12-21 with Gemini 2.5 Flash and the Docker sandbox: all 8 agents succeeded and
@@ -258,7 +258,11 @@ fixed): **[docs/MCP.md](docs/MCP.md)**.
 - **Autonomy is gated** (L1 assist / L2 supervised / L3 controlled). No level
   grants host shell, docker socket, secret access, force‑push, or merge.
 
-Full detail: [docs/THREAT_MODEL.md](docs/THREAT_MODEL.md),
+- **Attacked on purpose.** 62 red-team attacks, mapped to the OWASP Top 10 for LLM
+  Applications, with success rates before and after the fixes. A 28-attack sample runs in CI.
+
+Full detail: [docs/security/llm-top10.md](docs/security/llm-top10.md),
+[docs/THREAT_MODEL.md](docs/THREAT_MODEL.md),
 [docs/SANDBOX.md](docs/SANDBOX.md).
 
 ---
