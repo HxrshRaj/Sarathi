@@ -21,6 +21,8 @@ paths = [
 regexes = [
     # the obvious dummy token used across tests/docs
     '''ghp_0123456789abcdefghijklmnopqrstuvwx12''',
+    # made-up key in services/worker/tests/test_agent_policy.py
+    '''^abcdefgh12345$''',
     # local compose credentials: user:pass are both literally "sarathi"
     '''sarathi:sarathi@''',
 ]
