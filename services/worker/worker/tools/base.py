@@ -8,7 +8,7 @@ delegate to the sandbox. Path args are jailed to the run workspace.
 from __future__ import annotations
 
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Collection
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -113,11 +113,17 @@ class ToolRegistry:
     def has(self, name: str) -> bool:
         return name in self._tools
 
-    def invoke(self, name: str, raw_args: dict[str, Any]) -> ToolResult:
+    def invoke(
+        self, name: str, raw_args: dict[str, Any], *, allowed: Collection[str] | None = None
+    ) -> ToolResult:
+        """Run a tool. `allowed` is the calling agent's own list: not advertising a tool is
+        not enough, because a hijacked model can name one it was never shown."""
         started = time.perf_counter()
         tool = self._tools.get(name)
         if tool is None:
             res = ToolResult(ok=False, error=f"Unknown tool: {name}")
+        elif allowed is not None and name not in allowed:
+            res = ToolResult(ok=False, error=f"Tool '{name}' is not available to this agent")
         elif tool.mutating and not self._allow_mutations:
             res = ToolResult(ok=False, error=f"Tool '{name}' is disabled at this autonomy level")
         else:

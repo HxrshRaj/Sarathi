@@ -4,6 +4,7 @@ fused with Reciprocal Rank Fusion, packed to a token budget.
 
 from __future__ import annotations
 
+import re
 import uuid
 from dataclasses import dataclass
 
@@ -13,6 +14,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from worker.codeintel.chunker import estimate_tokens
+from worker.codeintel.secrets import redact
 from worker.embeddings import get_embedder
 
 _RRF_K = 60
@@ -140,6 +142,9 @@ def hybrid_search(
     return out
 
 
+_DELIMITER = re.compile(r"<\s*/?\s*repository_file[^>]*>?", re.I)
+
+
 def pack_context(chunks: list[RetrievedChunk]) -> str:
     """Render retrieved chunks as delimited, clearly-untrusted context blocks."""
     parts = []
@@ -148,5 +153,7 @@ def pack_context(chunks: list[RetrievedChunk]) -> str:
         if c.symbol:
             head += f' symbol="{c.symbol}"'
         head += ">"
-        parts.append(f"{head}\n{c.content}\n</repository_file>")
+        # file content must not be able to close its own delimiter and pose as instructions
+        body = _DELIMITER.sub("[repository_file tag]", redact(c.content))
+        parts.append(f"{head}\n{body}\n</repository_file>")
     return "\n\n".join(parts)

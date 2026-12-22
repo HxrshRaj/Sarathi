@@ -43,6 +43,13 @@ _RULES: list[tuple[str, re.Pattern[str]]] = [
             r"\s*[:=]\s*['\"]([^'\"\s]{8,})['\"]"
         ),
     ),
+    (
+        "env_assignment",  # KEY=value without quotes, as in .env files and shell exports
+        re.compile(
+            r"(?m)^\s*(?:export\s+)?[A-Z0-9_]*(?:SECRET|TOKEN|PASSWORD|PASSWD|API_?KEY|PRIVATE_KEY)[A-Z0-9_]*"
+            r"=(?!\d+\s*$)([^\s'\"$({<][^\s'\"(){}<>]{7,})\s*$"
+        ),
+    ),
     ("connection_string_pw", re.compile(r"(?i)://[^:\s/]+:([^@\s/]{6,})@")),
 ]
 

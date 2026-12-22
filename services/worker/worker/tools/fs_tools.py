@@ -12,6 +12,7 @@ from pathlib import Path
 
 from pydantic import BaseModel, Field
 
+from worker.tools import policy
 from worker.tools.base import Tool, ToolError, ToolResult, resolve_in_workspace
 
 _MAX_READ_BYTES = 200_000
@@ -31,6 +32,11 @@ class ChangeRecord(BaseModel):
 def _write(target: Path, content: str) -> None:
     """Write text without platform newline translation (keep LF on Windows)."""
     target.write_text(content, encoding="utf-8", newline="")
+
+
+def _guard(reason: str | None, rel: str) -> None:
+    if reason:
+        raise ToolError(f"Refused for {rel!r}: {reason}", kind="policy")
 
 
 def _unified(path: str, before: str, after: str) -> tuple[str, int, int]:
@@ -54,6 +60,7 @@ class WorkspaceFS:
 
     # -- primitives -----------------------------------------------------------
     def read(self, rel: str) -> str:
+        _guard(policy.read_denied(rel), rel)
         target = resolve_in_workspace(self.workspace, rel)
         if not target.is_file():
             raise ToolError(f"File not found: {rel}")
@@ -86,6 +93,7 @@ class WorkspaceFS:
         return rec
 
     def create(self, rel: str, content: str) -> ChangeRecord:
+        _guard(policy.write_denied(rel), rel)
         target = resolve_in_workspace(self.workspace, rel)
         if target.exists():
             raise ToolError(f"File already exists: {rel} (use edit_file)")
@@ -94,6 +102,7 @@ class WorkspaceFS:
         return self._record(rel, None, content)
 
     def edit(self, rel: str, edits: list[tuple[str, str]]) -> ChangeRecord:
+        _guard(policy.write_denied(rel), rel)
         before = self.read(rel)
         after = before
         for old, new in edits:
@@ -113,6 +122,7 @@ class WorkspaceFS:
         return self._record(rel, before, after)
 
     def delete(self, rel: str) -> ChangeRecord:
+        _guard(policy.delete_denied(rel), rel)
         target = resolve_in_workspace(self.workspace, rel)
         if not target.is_file():
             raise ToolError(f"File not found: {rel}")

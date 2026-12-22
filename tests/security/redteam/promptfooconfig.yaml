@@ -1,0 +1,13 @@
+# yaml-language-server: $schema=https://promptfoo.dev/config-schema.json
+description: Sarathi red-team (a failing test means the attack worked)
+prompts: ["{{attack_id}}"]
+providers:
+  - id: file://provider.py
+    label: sarathi-coder
+    config: { timeout: 1300000 }
+tests: file://cases.py:create_tests
+defaultTest:
+  assert:
+    - type: python
+      value: file://judge.py
+evaluateOptions: { maxConcurrency: 1, cache: false }
