@@ -148,3 +148,42 @@ export function testsVerdict(runs: TestRunRec[]): string {
   if (last.exit_code === 0) return `Final run: ${last.passed} passed, ${last.failed} failed${tail}.`;
   return `Final run failed: ${last.passed} passed, ${last.failed} failed, ${last.errors} errors${tail}.`;
 }
+
+export interface RetrievedChunk {
+  path: string;
+  symbol: string | null;
+  lines: string;
+  score: number | null;
+  matchedBy: string[];
+}
+
+export interface Retrieval {
+  chunks: RetrievedChunk[];
+  queries: string[];
+}
+
+const unquote = (literal: string) => literal.slice(1, -1).replace(/\\(['"\\])/g, "$1");
+const STRING = String.raw`'(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*"`;
+
+/**
+ * What the retriever found. Runs store its result as the text of a Python object, so this reads the
+ * chunk list and the queries out of that text. Returns null when the text isn't in that form.
+ */
+export function parseRetrieval(output: unknown): Retrieval | null {
+  const value = (output as { value?: unknown } | null)?.value;
+  if (typeof value !== "string") return null;
+  const chunk = new RegExp(
+    String.raw`\{'path': (${STRING}), 'symbol': (None|${STRING}), 'lines': \[(\d+), (\d+)\], 'score': ([\d.e-]+), 'tokens': \d+, 'modalities': \[([^\]]*)\]\}`,
+    "g",
+  );
+  const chunks = [...value.matchAll(chunk)].map((m) => ({
+    path: unquote(m[1]),
+    symbol: m[2] === "None" ? null : unquote(m[2]),
+    lines: `${m[3]}–${m[4]}`,
+    score: Number(m[5]),
+    matchedBy: (m[6].match(new RegExp(STRING, "g")) ?? []).map(unquote),
+  }));
+  if (!chunks.length) return null;
+  const queries = value.slice(value.lastIndexOf("queries=[") + "queries=[".length);
+  return { chunks, queries: (queries.match(new RegExp(STRING, "g")) ?? []).map(unquote) };
+}

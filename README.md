@@ -13,11 +13,12 @@ through an allowlisted, validated, sandboxed, audited path.
 
 **Live:** https://sarathi-web-delta.vercel.app · **Demo (no login):** https://sarathi-web-delta.vercel.app/demo · **API health:** https://sarathi-api-04cs.onrender.com/api/health/ready
 
-## Try it in 3 steps
+## Try it
 
 1. Open the **[demo](https://sarathi-web-delta.vercel.app/demo)**. No account is needed. It replays a real run on a small shop backend whose discount code takes $20 off instead of 20%.
-2. Step through **Plan → Retrieve → Edit → Tests → Diff → Approve**. You see the plan the agent wrote, the code chunks retrieval picked and why, the edit, the sandboxed test runs, the diff and the review scores. Approving in the demo explains what would happen and pushes nothing.
-3. **Sign in with GitHub**, connect one of your repositories, index it and give Sarathi a task. On the free deploy, tests are reported as *blocked*, because there is no sandbox there.
+2. Presenting to a client? Use the **[3-minute guided tour](https://sarathi-web-delta.vercel.app/demo?tour=1)** with the [one-page script](docs/demo-script.md). It explains each agent in plain language.
+3. Or step through **Plan → Retrieve → Edit → Tests → Diff → Approve**. You see the plan the agent wrote, the code chunks retrieval picked and why, the edit, the sandboxed test runs, the diff and the review scores. Approving in the demo explains what would happen and pushes nothing.
+4. **Sign in with GitHub**, connect one of your repositories, index it and give Sarathi a task. On the free deploy, tests are reported as *blocked*, because there is no sandbox there.
 
 The free backend sleeps after 15 idle minutes. The first request then takes about a minute, and the site shows a banner while it wakes.
 

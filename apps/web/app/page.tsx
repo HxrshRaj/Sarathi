@@ -19,6 +19,9 @@ export default function Home() {
           <Link href="/demo" className="btn btn-primary">
             Try the demo (no login)
           </Link>
+          <Link href="/demo?tour=1" className="btn">
+            Take the 3-minute guided tour
+          </Link>
           <a href={`${API_BASE}/api/auth/github/start`} className="btn">
             Sign in with GitHub
           </a>

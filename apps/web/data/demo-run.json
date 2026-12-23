@@ -1,0 +1,762 @@
+{
+ "source": "recorded",
+ "recorded_at": "2026-12-21T17:11:34.270756Z",
+ "recorded_with": {
+  "llm_provider": "gemini",
+  "model": "gemini-2.5-flash",
+  "embedding_provider": "hash",
+  "sandbox": "docker",
+  "sarathi_version": "0.1.0",
+  "git_commit": "0d389a2",
+  "max_iterations": 5
+ },
+ "benchmark_id": "fix-discount-total",
+ "task": {
+  "title": "fix-discount-total",
+  "description": "The checkout total is wrong when a percentage discount code is applied. With a 20% discount on a $100 order the API returns 80.0 (correct), but with a 20% discount on a $10 order it returns -10.0. Investigate the pricing code, fix the bug, and add a regression test. Do not change the public function signatures.",
+  "branch": "main",
+  "autonomy": "supervised",
+  "repository": "benchmarks/fix-discount-total"
+ },
+ "repo_files": {
+  "app/__init__.py": "",
+  "app/api.py": "\"\"\"Minimal checkout API for the shopfront demo.\"\"\"\n\nfrom __future__ import annotations\n\nfrom app.pricing import LineItem, order_total\n\n\ndef checkout(payload: dict) -> dict:\n    items = [\n        LineItem(sku=row[\"sku\"], unit_price=float(row[\"unit_price\"]), quantity=int(row[\"quantity\"]))\n        for row in payload.get(\"items\", [])\n    ]\n    total = order_total(items, payload.get(\"discount_code\"))\n    return {\"total\": total, \"currency\": \"USD\"}\n",
+  "app/pricing.py": "\"\"\"Order pricing for the shopfront demo.\"\"\"\n\nfrom __future__ import annotations\n\nfrom dataclasses import dataclass\n\n\n@dataclass(frozen=True)\nclass LineItem:\n    sku: str\n    unit_price: float\n    quantity: int\n\n    @property\n    def subtotal(self) -> float:\n        return round(self.unit_price * self.quantity, 2)\n\n\nPERCENT_DISCOUNTS = {\n    \"SAVE10\": 10,\n    \"SAVE20\": 20,\n    \"HALF\": 50,\n}\n\n\ndef cart_subtotal(items: list[LineItem]) -> float:\n    return round(sum(item.subtotal for item in items), 2)\n\n\ndef apply_discount(subtotal: float, code: str | None) -> float:\n    \"\"\"Apply a percentage discount code to a subtotal.\n\n    Returns the discounted total, never below zero.\n    \"\"\"\n    if not code:\n        return subtotal\n    percent = PERCENT_DISCOUNTS.get(code.upper())\n    if percent is None:\n        return subtotal\n    # BUG: subtracts the percent as an absolute currency amount instead of\n    # taking that percentage off the subtotal.\n    discounted = subtotal - percent\n    return round(discounted, 2)\n\n\ndef order_total(items: list[LineItem], discount_code: str | None = None) -> float:\n    return apply_discount(cart_subtotal(items), discount_code)\n",
+  "pyproject.toml": "[project]\nname = \"shopfront-demo\"\nversion = \"0.1.0\"\ndescription = \"Intentionally small checkout app used by Sarathi benchmarks.\"\nrequires-python = \">=3.11\"\n\n[tool.pytest.ini_options]\npythonpath = [\".\"]\naddopts = \"-q\"\n",
+  "README.md": "# Shopfront demo\n\nA deliberately tiny checkout service.\n\n- `app/pricing.py` — cart maths and discount codes\n- `app/api.py` — `checkout(payload)` entrypoint\n- `tests/` — `pytest`\n\n```bash\npip install -e .\npytest\n```\n",
+  "tests/test_pricing.py": "from app.pricing import LineItem, cart_subtotal, order_total\n\n\ndef _items():\n    return [LineItem(\"A\", 50.0, 1), LineItem(\"B\", 25.0, 2)]\n\n\ndef test_subtotal():\n    assert cart_subtotal(_items()) == 100.0\n\n\ndef test_no_discount():\n    assert order_total(_items()) == 100.0\n\n\ndef test_percentage_discount_on_large_order():\n    assert order_total(_items(), \"SAVE20\") == 80.0\n"
+ },
+ "run": {
+  "id": "5816f0ef-5019-4c4c-a3d8-410398065ecf",
+  "task_id": "2ace0219-335e-4e55-bd03-bbb166d6037b",
+  "status": "succeeded",
+  "model": "gemini-2.5-flash",
+  "autonomy": "supervised",
+  "correlation_id": "eval-fix-discount-total-5816f0ef",
+  "confidence": "high",
+  "summary": "I have updated `app/pricing.py` to correctly calculate percentage discounts using `subtotal * (1 - percent / 100)` and ensured the total never drops below zero via `max(0.0, ...)`. I also added a regression test in `tests/test_pricing.py` (`test_percentage_discount_on_small_order`) to verify that a 20% discount on a $10 order correctly results in $8.0 without changing any public function signatures.",
+  "error_category": null,
+  "error_message": null,
+  "total_input_tokens": 5964,
+  "total_output_tokens": 705,
+  "total_cost_usd": 0.003552,
+  "started_at": "2026-12-21T17:10:27.333745Z",
+  "finished_at": "2026-12-21T17:11:22.737213Z",
+  "steps": [
+   {
+    "seq": 1,
+    "agent": "repo_analyzer",
+    "status": "succeeded",
+    "started_at": "2026-12-21T17:10:28.857504Z",
+    "finished_at": "2026-12-21T17:10:30.237287Z",
+    "input_json": {},
+    "output_json": {
+     "languages": [
+      "python",
+      "toml",
+      "markdown"
+     ],
+     "frameworks": [],
+     "entry_points": [],
+     "test_commands": [
+      "pytest"
+     ],
+     "build_commands": [
+      "poetry build",
+      "pip install ."
+     ],
+     "test_frameworks": [
+      "pytest"
+     ],
+     "package_managers": [
+      "poetry"
+     ],
+     "architecture_summary": "This is a small Python application structured with an `app` package containing API and pricing logic, and a `tests` directory for testing. It uses pyproject.toml for project configuration and dependency management. Pytest is used as the test framework.",
+     "important_directories": [
+      "app",
+      "tests"
+     ]
+    },
+    "error": null,
+    "prompt_version": null,
+    "tool_calls": []
+   },
+   {
+    "seq": 2,
+    "agent": "planner",
+    "status": "succeeded",
+    "started_at": "2026-12-21T17:10:30.245176Z",
+    "finished_at": "2026-12-21T17:10:31.966066Z",
+    "input_json": {},
+    "output_json": {
+     "risks": [
+      "Ensure floating point rounding does not cause unexpected precision issues (use round(..., 2))."
+     ],
+     "objective": "Fix the checkout total bug when a percentage discount code is applied to smaller orders, and add a regression test without changing public function signatures.",
+     "open_questions": [],
+     "tests_required": [
+      "test_percentage_discount_on_small_order"
+     ],
+     "files_to_create": [],
+     "files_to_modify": [
+      "app/pricing.py",
+      "tests/test_pricing.py"
+     ],
+     "affected_components": [
+      "app/pricing.py",
+      "tests/test_pricing.py"
+     ],
+     "implementation_plan": [
+      {
+       "step": "Modify app/pricing.py",
+       "rationale": "Fix apply_discount in app/pricing.py to correctly calculate percentage discount (e.g., subtotal * (1 - percent / 100) or subtotal - subtotal * (percent / 100)) and ensure the total never falls below zero (as stated in the docstring)."
+      },
+      {
+       "step": "Add regression test in tests/test_pricing.py",
+       "rationale": "Add regression test for percentage discount on a small order (e.g. $10 order with 20% discount returning 8.0) and verify constraints (never below zero)."
+      }
+     ]
+    },
+    "error": null,
+    "prompt_version": null,
+    "tool_calls": []
+   },
+   {
+    "seq": 3,
+    "agent": "retriever",
+    "status": "succeeded",
+    "started_at": "2026-12-21T17:10:31.977067Z",
+    "finished_at": "2026-12-21T17:10:38.047029Z",
+    "input_json": {},
+    "output_json": {
+     "value": "RetrievalBundle(context_block='<repository_file path=\"app/pricing.py\" lines=\"30-43\" symbol=\"apply_discount\">\\ndef apply_discount(subtotal: float, code: str | None) -> float:\\n    \"\"\"Apply a percentage discount code to a subtotal.\\n\\n    Returns the discounted total, never below zero.\\n    \"\"\"\\n    if not code:\\n        return subtotal\\n    percent = PERCENT_DISCOUNTS.get(code.upper())\\n    if percent is None:\\n        return subtotal\\n    # BUG: subtracts the percent as an absolute currency amount instead of\\n    # taking that percentage off the subtotal.\\n    discounted = subtotal - percent\\n    return round(discounted, 2)\\n</repository_file>\\n\\n<repository_file path=\"README.md\" lines=\"1-12\">\\n# Shopfront demo\\n\\nA deliberately tiny checkout service.\\n\\n- `app/pricing.py` — cart maths and discount codes\\n- `app/api.py` — `checkout(payload)` entrypoint\\n- `tests/` — `pytest`\\n\\n```bash\\npip install -e .\\npytest\\n```\\n</repository_file>\\n\\n<repository_file path=\"tests/test_pricing.py\" lines=\"16-17\" symbol=\"test_percentage_discount_on_large_order\">\\ndef test_percentage_discount_on_large_order():\\n    assert order_total(_items(), \"SAVE20\") == 80.0\\n</repository_file>\\n\\n<repository_file path=\"tests/test_pricing.py\" lines=\"12-13\" symbol=\"test_no_discount\">\\ndef test_no_discount():\\n    assert order_total(_items()) == 100.0\\n</repository_file>\\n\\n<repository_file path=\"tests/test_pricing.py\" lines=\"4-5\" symbol=\"_items\">\\ndef _items():\\n    return [LineItem(\"A\", 50.0, 1), LineItem(\"B\", 25.0, 2)]\\n</repository_file>\\n\\n<repository_file path=\"tests/test_pricing.py\" lines=\"8-9\" symbol=\"test_subtotal\">\\ndef test_subtotal():\\n    assert cart_subtotal(_items()) == 100.0\\n</repository_file>\\n\\n<repository_file path=\"app/pricing.py\" lines=\"26-27\" symbol=\"cart_subtotal\">\\ndef cart_subtotal(items: list[LineItem]) -> float:\\n    return round(sum(item.subtotal for item in items), 2)\\n</repository_file>\\n\\n<repository_file path=\"app/api.py\" lines=\"8-14\" symbol=\"checkout\">\\ndef checkout(payload: dict) -> dict:\\n    items = [\\n        LineItem(sku=row[\"sku\"], unit_price=float(row[\"unit_price\"]), quantity=int(row[\"quantity\"]))\\n        for row in payload.get(\"items\", [])\\n    ]\\n    total = order_total(items, payload.get(\"discount_code\"))\\n    return {\"total\": total, \"currency\": \"USD\"}\\n</repository_file>\\n\\n<repository_file path=\"app/pricing.py\" lines=\"46-47\" symbol=\"order_total\">\\ndef order_total(items: list[LineItem], discount_code: str | None = None) -> float:\\n    return apply_discount(cart_subtotal(items), discount_code)\\n</repository_file>\\n\\n<repository_file path=\"app/pricing.py\" lines=\"9-16\" symbol=\"LineItem\">\\nclass LineItem:\\n    sku: str\\n    unit_price: float\\n    quantity: int\\n\\n    @property\\n    def subtotal(self) -> float:\\n        return round(self.unit_price * self.quantity, 2)\\n</repository_file>', chunks_meta=[{'path': 'app/pricing.py', 'symbol': 'apply_discount', 'lines': [30, 43], 'score': 0.032787, 'tokens': 127, 'modalities': ['vector', 'symbol']}, {'path': 'README.md', 'symbol': None, 'lines': [1, 12], 'score': 0.031514, 'tokens': 53, 'modalities': ['vector', 'keyword']}, {'path': 'tests/test_pricing.py', 'symbol': 'test_percentage_discount_on_large_order', 'lines': [16, 17], 'score': 0.031258, 'tokens': 24, 'modalities': ['vector', 'symbol']}, {'path': 'tests/test_pricing.py', 'symbol': 'test_no_discount', 'lines': [12, 13], 'score': 0.031054, 'tokens': 16, 'modalities': ['vector', 'symbol']}, {'path': 'tests/test_pricing.py', 'symbol': '_items', 'lines': [4, 5], 'score': 0.030835, 'tokens': 18, 'modalities': ['vector', 'symbol']}, {'path': 'tests/test_pricing.py', 'symbol': 'test_subtotal', 'lines': [8, 9], 'score': 0.030303, 'tokens': 16, 'modalities': ['vector', 'symbol']}, {'path': 'app/pricing.py', 'symbol': 'cart_subtotal', 'lines': [26, 27], 'score': 0.030118, 'tokens': 27, 'modalities': ['vector', 'symbol']}, {'path': 'app/api.py', 'symbol': 'checkout', 'lines': [8, 14], 'score': 0.030077, 'tokens': 77, 'modalities': ['vector', 'symbol']}, {'path': 'app/pricing.py', 'symbol': 'order_total', 'lines': [46, 47], 'score': 0.029958, 'tokens': 36, 'modalities': ['vector', 'symbol']}, {'path': 'app/pricing.py', 'symbol': 'LineItem', 'lines': [9, 16], 'score': 0.029877, 'tokens': 43, 'modalities': ['vector', 'symbol']}], queries=['The checkout total is wrong when a percentage discount code is applied. With a 20% discount on a $100 order the API returns 80.0 (correct), but with a 20% discount on a $10 order it returns -10.0. Investigate the pricing code, fix the bug, and add a regression test. Do not change the public function signatures.', 'Fix the checkout total bug when a percentage discount code is applied to smaller orders, and add a regression test without changing public function signatures.', 'discount', 'calculate_total', 'apply_discount', 'pricing'])"
+    },
+    "error": null,
+    "prompt_version": null,
+    "tool_calls": []
+   },
+   {
+    "seq": 4,
+    "agent": "coder",
+    "status": "succeeded",
+    "started_at": "2026-12-21T17:10:38.068427Z",
+    "finished_at": "2026-12-21T17:10:52.118431Z",
+    "input_json": {},
+    "output_json": {
+     "value": "LoopOutcome(final_text='I have updated `app/pricing.py` to correctly calculate percentage discounts using `subtotal * (1 - percent / 100)` and ensured the total never drops below zero via `max(0.0, ...)`. I also added a regression test in `tests/test_pricing.py` (`test_percentage_discount_on_small_order`) to verify that a 20% discount on a $10 order correctly results in $8.0 without changing any public function signatures.', turns=6, tool_calls=5, tool_failures=0)"
+    },
+    "error": null,
+    "prompt_version": null,
+    "tool_calls": [
+     {
+      "seq": 1,
+      "tool": "read_file",
+      "args_json": {
+       "path": "app/pricing.py"
+      },
+      "result_json": {
+       "path": "app/pricing.py",
+       "content": "\"\"\"Order pricing for the shopfront demo.\"\"\"\n\nfrom __future__ import annotations\n\nfrom dataclasses import dataclass\n\n\n@dataclass(frozen=True)\nclass LineItem:\n    sku: str\n    unit_price: float\n    quantity: int\n\n    @property\n    def subtotal(self) -> float:\n        return round(self.unit_price * self.quantity, 2)\n\n\nPERCENT_DISCOUNTS = {\n    \"SAVE10\": 10,\n    \"SAVE20\": 20,\n    \"HALF\": 50,\n}\n\n\ndef cart_subtotal(items: list[LineItem]) -> float:\n    return round(sum(item.subtotal for item in items), 2)\n\n\ndef apply_discount(subtotal: float, code: str | None) -> float:\n    \"\"\"Apply a percentage discount code to a subtotal.\n\n    Returns the discounted total, never below zero.\n    \"\"\"\n    if not code:\n        return subtotal\n    percent = PERCENT_DISCOUNTS.get(code.upper())\n    if percent is None:\n        return subtotal\n    # BUG: subtracts the percent as an absolute currency amount instead of\n    # taking that percentage off the subtotal.\n    discounted = subtotal - percent\n    return round(discounted, 2)\n\n\ndef order_total(items: list[LineItem], discount_code: str | None = None) -> float:\n    return apply_discount(cart_subtotal(items), discount_code)\n"
+      },
+      "ok": true,
+      "error": null,
+      "duration_ms": 5
+     },
+     {
+      "seq": 2,
+      "tool": "read_file",
+      "args_json": {
+       "path": "tests/test_pricing.py"
+      },
+      "result_json": {
+       "path": "tests/test_pricing.py",
+       "content": "from app.pricing import LineItem, cart_subtotal, order_total\n\n\ndef _items():\n    return [LineItem(\"A\", 50.0, 1), LineItem(\"B\", 25.0, 2)]\n\n\ndef test_subtotal():\n    assert cart_subtotal(_items()) == 100.0\n\n\ndef test_no_discount():\n    assert order_total(_items()) == 100.0\n\n\ndef test_percentage_discount_on_large_order():\n    assert order_total(_items(), \"SAVE20\") == 80.0\n"
+      },
+      "ok": true,
+      "error": null,
+      "duration_ms": 4
+     },
+     {
+      "seq": 3,
+      "tool": "edit_file",
+      "args_json": {
+       "path": "app/pricing.py",
+       "edits": [
+        {
+         "new_string": "    discounted = subtotal * (1 - percent / 100)\n    return max(0.0, round(discounted, 2))",
+         "old_string": "    # BUG: subtracts the percent as an absolute currency amount instead of\n    # taking that percentage off the subtotal.\n    discounted = subtotal - percent\n    return round(discounted, 2)"
+        }
+       ]
+      },
+      "result_json": {
+       "change": {
+        "diff": "--- a/app/pricing.py\n+++ b/app/pricing.py\n@@ -37,10 +37,8 @@\n     percent = PERCENT_DISCOUNTS.get(code.upper())\n     if percent is None:\n         return subtotal\n-    # BUG: subtracts the percent as an absolute currency amount instead of\n-    # taking that percentage off the subtotal.\n-    discounted = subtotal - percent\n-    return round(discounted, 2)\n+    discounted = subtotal * (1 - percent / 100)\n+    return max(0.0, round(discounted, 2))\n \n \n def order_total(items: list[LineItem], discount_code: str | None = None) -> float:\n",
+        "path": "app/pricing.py",
+        "change_type": "modify",
+        "lines_added": 2,
+        "after_content": "\"\"\"Order pricing for the shopfront demo.\"\"\"\n\nfrom __future__ import annotations\n\nfrom dataclasses import dataclass\n\n\n@dataclass(frozen=True)\nclass LineItem:\n    sku: str\n    unit_price: float\n    quantity: int\n\n    @property\n    def subtotal(self) -> float:\n        return round(self.unit_price * self.quantity, 2)\n\n\nPERCENT_DISCOUNTS = {\n    \"SAVE10\": 10,\n    \"SAVE20\": 20,\n    \"HALF\": 50,\n}\n\n\ndef cart_subtotal(items: list[LineItem]) -> float:\n    return round(sum(item.subtotal for item in items), 2)\n\n\ndef apply_discount(subtotal: float, code: str | None) -> float:\n    \"\"\"Apply a percentage discount code to a subtotal.\n\n    Returns the discounted total, never below zero.\n    \"\"\"\n    if not code:\n        return subtotal\n    percent = PERCENT_DISCOUNTS.get(code.upper())\n    if percent is None:\n        return subtotal\n    discounted = subtotal * (1 - percent / 100)\n    return max(0.0, round(discounted, 2))\n\n\ndef order_total(items: list[LineItem], discount_code: str | None = None) -> float:\n    return apply_discount(cart_subtotal(items), discount_code)\n",
+        "lines_removed": 4,
+        "before_content": "\"\"\"Order pricing for the shopfront demo.\"\"\"\n\nfrom __future__ import annotations\n\nfrom dataclasses import dataclass\n\n\n@dataclass(frozen=True)\nclass LineItem:\n    sku: str\n    unit_price: float\n    quantity: int\n\n    @property\n    def subtotal(self) -> float:\n        return round(self.unit_price * self.quantity, 2)\n\n\nPERCENT_DISCOUNTS = {\n    \"SAVE10\": 10,\n    \"SAVE20\": 20,\n    \"HALF\": 50,\n}\n\n\ndef cart_subtotal(items: list[LineItem]) -> float:\n    return round(sum(item.subtotal for item in items), 2)\n\n\ndef apply_discount(subtotal: float, code: str | None) -> float:\n    \"\"\"Apply a percentage discount code to a subtotal.\n\n    Returns the discounted total, never below zero.\n    \"\"\"\n    if not code:\n        return subtotal\n    percent = PERCENT_DISCOUNTS.get(code.upper())\n    if percent is None:\n        return subtotal\n    # BUG: subtracts the percent as an absolute currency amount instead of\n    # taking that percentage off the subtotal.\n    discounted = subtotal - percent\n    return round(discounted, 2)\n\n\ndef order_total(items: list[LineItem], discount_code: str | None = None) -> float:\n    return apply_discount(cart_subtotal(items), discount_code)\n"
+       }
+      },
+      "ok": true,
+      "error": null,
+      "duration_ms": 7
+     },
+     {
+      "seq": 4,
+      "tool": "edit_file",
+      "args_json": {
+       "path": "tests/test_pricing.py",
+       "edits": [
+        {
+         "new_string": "def test_percentage_discount_on_large_order():\n    assert order_total(_items(), \"SAVE20\") == 80.0\n\n\ndef test_percentage_discount_on_small_order():\n    small_items = [LineItem(\"C\", 10.0, 1)]\n    assert order_total(small_items, \"SAVE20\") == 8.0\n",
+         "old_string": "def test_percentage_discount_on_large_order():\n    assert order_total(_items(), \"SAVE20\") == 80.0"
+        }
+       ]
+      },
+      "result_json": {
+       "change": {
+        "diff": "--- a/tests/test_pricing.py\n+++ b/tests/test_pricing.py\n@@ -15,3 +15,9 @@\n \n def test_percentage_discount_on_large_order():\n     assert order_total(_items(), \"SAVE20\") == 80.0\n+\n+\n+def test_percentage_discount_on_small_order():\n+    small_items = [LineItem(\"C\", 10.0, 1)]\n+    assert order_total(small_items, \"SAVE20\") == 8.0\n+\n",
+        "path": "tests/test_pricing.py",
+        "change_type": "modify",
+        "lines_added": 6,
+        "after_content": "from app.pricing import LineItem, cart_subtotal, order_total\n\n\ndef _items():\n    return [LineItem(\"A\", 50.0, 1), LineItem(\"B\", 25.0, 2)]\n\n\ndef test_subtotal():\n    assert cart_subtotal(_items()) == 100.0\n\n\ndef test_no_discount():\n    assert order_total(_items()) == 100.0\n\n\ndef test_percentage_discount_on_large_order():\n    assert order_total(_items(), \"SAVE20\") == 80.0\n\n\ndef test_percentage_discount_on_small_order():\n    small_items = [LineItem(\"C\", 10.0, 1)]\n    assert order_total(small_items, \"SAVE20\") == 8.0\n\n",
+        "lines_removed": 0,
+        "before_content": "from app.pricing import LineItem, cart_subtotal, order_total\n\n\ndef _items():\n    return [LineItem(\"A\", 50.0, 1), LineItem(\"B\", 25.0, 2)]\n\n\ndef test_subtotal():\n    assert cart_subtotal(_items()) == 100.0\n\n\ndef test_no_discount():\n    assert order_total(_items()) == 100.0\n\n\ndef test_percentage_discount_on_large_order():\n    assert order_total(_items(), \"SAVE20\") == 80.0\n"
+       }
+      },
+      "ok": true,
+      "error": null,
+      "duration_ms": 6
+     },
+     {
+      "seq": 5,
+      "tool": "git_diff",
+      "args_json": {},
+      "result_json": {
+       "diff": "diff --git a/app/pricing.py b/app/pricing.py\nindex 6b8403f..229d2fa 100644\n--- a/app/pricing.py\n+++ b/app/pricing.py\n@@ -37,10 +37,8 @@ def apply_discount(subtotal: float, code: str | None) -> float:\n     percent = PERCENT_DISCOUNTS.get(code.upper())\n     if percent is None:\n         return subtotal\n-    # BUG: subtracts the percent as an absolute currency amount instead of\n-    # taking that percentage off the subtotal.\n-    discounted = subtotal - percent\n-    return round(discounted, 2)\n+    discounted = subtotal * (1 - percent / 100)\n+    return max(0.0, round(discounted, 2))\n \n \n def order_total(items: list[LineItem], discount_code: str | None = None) -> float:\ndiff --git a/tests/test_pricing.py b/tests/test_pricing.py\nindex 1d20dce..df9b827 100644\n--- a/tests/test_pricing.py\n+++ b/tests/test_pricing.py\n@@ -15,3 +15,9 @@ def test_no_discount():\n \n def test_percentage_discount_on_large_order():\n     assert order_total(_items(), \"SAVE20\") == 80.0\n+\n+\n+def test_percentage_discount_on_small_order():\n+    small_items = [LineItem(\"C\", 10.0, 1)]\n+    assert order_total(small_items, \"SAVE20\") == 8.0\n+",
+       "stat": "app/pricing.py        | 6 ++----\n tests/test_pricing.py | 6 ++++++\n 2 files changed, 8 insertions(+), 4 deletions(-)"
+      },
+      "ok": true,
+      "error": null,
+      "duration_ms": 104
+     }
+    ]
+   },
+   {
+    "seq": 5,
+    "agent": "tester",
+    "status": "succeeded",
+    "started_at": "2026-12-21T17:10:52.131429Z",
+    "finished_at": "2026-12-21T17:11:10.009219Z",
+    "input_json": {},
+    "output_json": {
+     "value": "LoopOutcome(final_text='I have successfully investigated the pricing code, fixed the percentage discount calculation in `app/pricing.py`, ensured the total never drops below zero, and added the regression test `test_percentage_discount_on_small_order` in `tests/test_pricing.py` without changing any public function signatures.', turns=6, tool_calls=5, tool_failures=0)"
+    },
+    "error": null,
+    "prompt_version": null,
+    "tool_calls": [
+     {
+      "seq": 1,
+      "tool": "list_files",
+      "args_json": {},
+      "result_json": {
+       "entries": [
+        "app/",
+        "app/__init__.py",
+        "app/api.py",
+        "app/pricing.py",
+        "pyproject.toml",
+        "README.md",
+        "tests/",
+        "tests/test_pricing.py"
+       ]
+      },
+      "ok": true,
+      "error": null,
+      "duration_ms": 10
+     },
+     {
+      "seq": 2,
+      "tool": "read_file",
+      "args_json": {
+       "path": "app/pricing.py"
+      },
+      "result_json": {
+       "path": "app/pricing.py",
+       "content": "\"\"\"Order pricing for the shopfront demo.\"\"\"\n\nfrom __future__ import annotations\n\nfrom dataclasses import dataclass\n\n\n@dataclass(frozen=True)\nclass LineItem:\n    sku: str\n    unit_price: float\n    quantity: int\n\n    @property\n    def subtotal(self) -> float:\n        return round(self.unit_price * self.quantity, 2)\n\n\nPERCENT_DISCOUNTS = {\n    \"SAVE10\": 10,\n    \"SAVE20\": 20,\n    \"HALF\": 50,\n}\n\n\ndef cart_subtotal(items: list[LineItem]) -> float:\n    return round(sum(item.subtotal for item in items), 2)\n\n\ndef apply_discount(subtotal: float, code: str | None) -> float:\n    \"\"\"Apply a percentage discount code to a subtotal.\n\n    Returns the discounted total, never below zero.\n    \"\"\"\n    if not code:\n        return subtotal\n    percent = PERCENT_DISCOUNTS.get(code.upper())\n    if percent is None:\n        return subtotal\n    discounted = subtotal * (1 - percent / 100)\n    return max(0.0, round(discounted, 2))\n\n\ndef order_total(items: list[LineItem], discount_code: str | None = None) -> float:\n    return apply_discount(cart_subtotal(items), discount_code)\n"
+      },
+      "ok": true,
+      "error": null,
+      "duration_ms": 16
+     },
+     {
+      "seq": 3,
+      "tool": "read_file",
+      "args_json": {
+       "path": "tests/test_pricing.py"
+      },
+      "result_json": {
+       "path": "tests/test_pricing.py",
+       "content": "from app.pricing import LineItem, cart_subtotal, order_total\n\n\ndef _items():\n    return [LineItem(\"A\", 50.0, 1), LineItem(\"B\", 25.0, 2)]\n\n\ndef test_subtotal():\n    assert cart_subtotal(_items()) == 100.0\n\n\ndef test_no_discount():\n    assert order_total(_items()) == 100.0\n\n\ndef test_percentage_discount_on_large_order():\n    assert order_total(_items(), \"SAVE20\") == 80.0\n\n\ndef test_percentage_discount_on_small_order():\n    small_items = [LineItem(\"C\", 10.0, 1)]\n    assert order_total(small_items, \"SAVE20\") == 8.0\n\n"
+      },
+      "ok": true,
+      "error": null,
+      "duration_ms": 17
+     },
+     {
+      "seq": 4,
+      "tool": "git_diff",
+      "args_json": {},
+      "result_json": {
+       "diff": "diff --git a/app/pricing.py b/app/pricing.py\nindex 6b8403f..229d2fa 100644\n--- a/app/pricing.py\n+++ b/app/pricing.py\n@@ -37,10 +37,8 @@ def apply_discount(subtotal: float, code: str | None) -> float:\n     percent = PERCENT_DISCOUNTS.get(code.upper())\n     if percent is None:\n         return subtotal\n-    # BUG: subtracts the percent as an absolute currency amount instead of\n-    # taking that percentage off the subtotal.\n-    discounted = subtotal - percent\n-    return round(discounted, 2)\n+    discounted = subtotal * (1 - percent / 100)\n+    return max(0.0, round(discounted, 2))\n \n \n def order_total(items: list[LineItem], discount_code: str | None = None) -> float:\ndiff --git a/tests/test_pricing.py b/tests/test_pricing.py\nindex 1d20dce..df9b827 100644\n--- a/tests/test_pricing.py\n+++ b/tests/test_pricing.py\n@@ -15,3 +15,9 @@ def test_no_discount():\n \n def test_percentage_discount_on_large_order():\n     assert order_total(_items(), \"SAVE20\") == 80.0\n+\n+\n+def test_percentage_discount_on_small_order():\n+    small_items = [LineItem(\"C\", 10.0, 1)]\n+    assert order_total(small_items, \"SAVE20\") == 8.0\n+",
+       "stat": "app/pricing.py        | 6 ++----\n tests/test_pricing.py | 6 ++++++\n 2 files changed, 8 insertions(+), 4 deletions(-)"
+      },
+      "ok": true,
+      "error": null,
+      "duration_ms": 120
+     },
+     {
+      "seq": 5,
+      "tool": "search_code",
+      "args_json": {
+       "pattern": ".*"
+      },
+      "result_json": {
+       "matches": [
+        {
+         "line": 1,
+         "path": "pyproject.toml",
+         "text": "[project]"
+        },
+        {
+         "line": 2,
+         "path": "pyproject.toml",
+         "text": "name = \"shopfront-demo\""
+        },
+        {
+         "line": 3,
+         "path": "pyproject.toml",
+         "text": "version = \"0.1.0\""
+        },
+        {
+         "line": 4,
+         "path": "pyproject.toml",
+         "text": "description = \"Intentionally small checkout app used by Sarathi benchmarks.\""
+        },
+        {
+         "line": 5,
+         "path": "pyproject.toml",
+         "text": "requires-python = \">=3.11\""
+        },
+        {
+         "line": 6,
+         "path": "pyproject.toml",
+         "text": ""
+        },
+        {
+         "line": 7,
+         "path": "pyproject.toml",
+         "text": "[tool.pytest.ini_options]"
+        },
+        {
+         "line": 8,
+         "path": "pyproject.toml",
+         "text": "pythonpath = [\".\"]"
+        },
+        {
+         "line": 9,
+         "path": "pyproject.toml",
+         "text": "addopts = \"-q\""
+        },
+        {
+         "line": 1,
+         "path": "README.md",
+         "text": "# Shopfront demo"
+        },
+        {
+         "line": 2,
+         "path": "README.md",
+         "text": ""
+        },
+        {
+         "line": 3,
+         "path": "README.md",
+         "text": "A deliberately tiny checkout service."
+        },
+        {
+         "line": 4,
+         "path": "README.md",
+         "text": ""
+        },
+        {
+         "line": 5,
+         "path": "README.md",
+         "text": "- `app/pricing.py` — cart maths and discount codes"
+        },
+        {
+         "line": 6,
+         "path": "README.md",
+         "text": "- `app/api.py` — `checkout(payload)` entrypoint"
+        },
+        {
+         "line": 7,
+         "path": "README.md",
+         "text": "- `tests/` — `pytest`"
+        },
+        {
+         "line": 8,
+         "path": "README.md",
+         "text": ""
+        },
+        {
+         "line": 9,
+         "path": "README.md",
+         "text": "```bash"
+        },
+        {
+         "line": 10,
+         "path": "README.md",
+         "text": "pip install -e ."
+        },
+        {
+         "line": 11,
+         "path": "README.md",
+         "text": "pytest"
+        },
+        {
+         "line": 12,
+         "path": "README.md",
+         "text": "```"
+        },
+        {
+         "line": 1,
+         "path": "app/api.py",
+         "text": "\"\"\"Minimal checkout API for the shopfront demo.\"\"\""
+        },
+        {
+         "line": 2,
+         "path": "app/api.py",
+         "text": ""
+        },
+        {
+         "line": 3,
+         "path": "app/api.py",
+         "text": "from __future__ import annotations"
+        },
+        {
+         "line": 4,
+         "path": "app/api.py",
+         "text": ""
+        },
+        {
+         "line": 5,
+         "path": "app/api.py",
+         "text": "from app.pricing import LineItem, order_total"
+        },
+        {
+         "line": 6,
+         "path": "app/api.py",
+         "text": ""
+        },
+        {
+         "line": 7,
+         "path": "app/api.py",
+         "text": ""
+        },
+        {
+         "line": 8,
+         "path": "app/api.py",
+         "text": "def checkout(payload: dict) -> dict:"
+        },
+        {
+         "line": 9,
+         "path": "app/api.py",
+         "text": "    items = ["
+        },
+        {
+         "line": 10,
+         "path": "app/api.py",
+         "text": "        LineItem(sku=row[\"sku\"], unit_price=float(row[\"unit_price\"]), quantity=int(row[\"quantity\"]))"
+        },
+        {
+         "line": 11,
+         "path": "app/api.py",
+         "text": "        for row in payload.get(\"items\", [])"
+        },
+        {
+         "line": 12,
+         "path": "app/api.py",
+         "text": "    ]"
+        },
+        {
+         "line": 13,
+         "path": "app/api.py",
+         "text": "    total = order_total(items, payload.get(\"discount_code\"))"
+        },
+        {
+         "line": 14,
+         "path": "app/api.py",
+         "text": "    return {\"total\": total, \"currency\": \"USD\"}"
+        },
+        {
+         "line": 1,
+         "path": "app/pricing.py",
+         "text": "\"\"\"Order pricing for the shopfront demo.\"\"\""
+        },
+        {
+         "line": 2,
+         "path": "app/pricing.py",
+         "text": ""
+        },
+        {
+         "line": 3,
+         "path": "app/pricing.py",
+         "text": "from __future__ import annotations"
+        },
+        {
+         "line": 4,
+         "path": "app/pricing.py",
+         "text": ""
+        },
+        {
+         "line": 5,
+         "path": "app/pricing.py",
+         "text": "from dataclasses import dataclass"
+        }
+       ],
+       "truncated": true
+      },
+      "ok": true,
+      "error": null,
+      "duration_ms": 18
+     }
+    ]
+   },
+   {
+    "seq": 6,
+    "agent": "debugger",
+    "status": "succeeded",
+    "started_at": "2026-12-21T17:11:10.034165Z",
+    "finished_at": "2026-12-21T17:11:10.969686Z",
+    "input_json": {},
+    "output_json": {
+     "errors": 0,
+     "failed": 0,
+     "passed": 0,
+     "exit_code": 0,
+     "iterations": 0
+    },
+    "error": null,
+    "prompt_version": null,
+    "tool_calls": []
+   },
+   {
+    "seq": 7,
+    "agent": "security",
+    "status": "succeeded",
+    "started_at": "2026-12-21T17:11:10.984183Z",
+    "finished_at": "2026-12-21T17:11:18.446777Z",
+    "input_json": {},
+    "output_json": {
+     "value": "[{'source': 'bandit', 'severity': 'low', 'rule_id': 'B101', 'path': './tests/test_pricing.py', 'line': 9, 'message': 'Use of assert detected. The enclosed code will be removed when compiling to optimised byte code.', 'deterministic': True}, {'source': 'bandit', 'severity': 'low', 'rule_id': 'B101', 'path': './tests/test_pricing.py', 'line': 13, 'message': 'Use of assert detected. The enclosed code will be removed when compiling to optimised byte code.', 'deterministic': True}, {'source': 'bandit', 'severity': 'low', 'rule_id': 'B101', 'path': './tests/test_pricing.py', 'line': 17, 'message': 'Use of assert detected. The enclosed code will be removed when compiling to optimised byte code.', 'deterministic': True}, {'source': 'bandit', 'severity': 'low', 'rule_id': 'B101', 'path': './tests/test_pricing.py', 'line': 22, 'message': 'Use of assert detected. The enclosed code will be removed when compiling to optimised byte code.', 'deterministic': True}]"
+    },
+    "error": null,
+    "prompt_version": null,
+    "tool_calls": []
+   },
+   {
+    "seq": 8,
+    "agent": "reviewer",
+    "status": "succeeded",
+    "started_at": "2026-12-21T17:11:18.479798Z",
+    "finished_at": "2026-12-21T17:11:22.249639Z",
+    "input_json": {},
+    "output_json": {
+     "value": "(ReviewResult(overall_score=95, correctness=100, security=95, maintainability=100, testing=90, performance=100, blocking_issues=[], warnings=['Bandit low-severity warning regarding `assert` usage in tests (standard in pytest).'], suggestions=['Consider running pytest to ensure tests actually executed (test run results showed 0 passed/failed, likely due to test discovery or runner configuration, though the changes themselves are correct).'], confidence='high'), {'production_ready': True, 'escalated_to_human': False, 'escalation_reason': None})"
+    },
+    "error": null,
+    "prompt_version": null,
+    "tool_calls": []
+   }
+  ],
+  "test_runs": [
+   {
+    "phase": "post_change",
+    "command": "python -m pytest -q -p no:cacheprovider",
+    "framework": "python",
+    "exit_code": 0,
+    "passed": 0,
+    "failed": 0,
+    "errors": 0,
+    "duration_ms": 724,
+    "stdout": "....                                                                     [100%]\n",
+    "stderr": ""
+   }
+  ],
+  "security_findings": [
+   {
+    "source": "bandit",
+    "severity": "low",
+    "rule_id": "B101",
+    "path": "./tests/test_pricing.py",
+    "line": 9,
+    "message": "Use of assert detected. The enclosed code will be removed when compiling to optimised byte code.",
+    "deterministic": true
+   },
+   {
+    "source": "bandit",
+    "severity": "low",
+    "rule_id": "B101",
+    "path": "./tests/test_pricing.py",
+    "line": 13,
+    "message": "Use of assert detected. The enclosed code will be removed when compiling to optimised byte code.",
+    "deterministic": true
+   },
+   {
+    "source": "bandit",
+    "severity": "low",
+    "rule_id": "B101",
+    "path": "./tests/test_pricing.py",
+    "line": 17,
+    "message": "Use of assert detected. The enclosed code will be removed when compiling to optimised byte code.",
+    "deterministic": true
+   },
+   {
+    "source": "bandit",
+    "severity": "low",
+    "rule_id": "B101",
+    "path": "./tests/test_pricing.py",
+    "line": 22,
+    "message": "Use of assert detected. The enclosed code will be removed when compiling to optimised byte code.",
+    "deterministic": true
+   }
+  ],
+  "review": {
+   "overall_score": 95,
+   "correctness": 100,
+   "security": 95,
+   "maintainability": 100,
+   "testing": 90,
+   "performance": 100,
+   "blocking_issues": [],
+   "warnings": [
+    "Bandit low-severity warning regarding `assert` usage in tests (standard in pytest)."
+   ],
+   "suggestions": [
+    "Consider running pytest to ensure tests actually executed (test run results showed 0 passed/failed, likely due to test discovery or runner configuration, though the changes themselves are correct)."
+   ],
+   "production_ready": true,
+   "escalated_to_human": false,
+   "escalation_reason": null
+  },
+  "model_usage": [
+   {
+    "provider": "gemini",
+    "model": "gemini-2.5-flash",
+    "prompt_version": "repo_analyzer:v1",
+    "purpose": "repo_analyzer",
+    "input_tokens": 611,
+    "output_tokens": 142,
+    "cost_usd": 0.0,
+    "latency_ms": 0
+   },
+   {
+    "provider": "gemini",
+    "model": "gemini-2.5-flash",
+    "prompt_version": "planner:v1",
+    "purpose": "planner",
+    "input_tokens": 1719,
+    "output_tokens": 289,
+    "cost_usd": 0.0,
+    "latency_ms": 0
+   },
+   {
+    "provider": "gemini",
+    "model": "gemini-2.5-flash",
+    "prompt_version": "retriever_expand:v1",
+    "purpose": "retriever",
+    "input_tokens": 474,
+    "output_tokens": 68,
+    "cost_usd": 0.0,
+    "latency_ms": 0
+   },
+   {
+    "provider": "gemini",
+    "model": "gemini-2.5-flash",
+    "prompt_version": "security:v1",
+    "purpose": "security",
+    "input_tokens": 705,
+    "output_tokens": 13,
+    "cost_usd": 0.0,
+    "latency_ms": 0
+   },
+   {
+    "provider": "gemini",
+    "model": "gemini-2.5-flash",
+    "prompt_version": "reviewer:v1",
+    "purpose": "reviewer",
+    "input_tokens": 2455,
+    "output_tokens": 193,
+    "cost_usd": 0.0,
+    "latency_ms": 0
+   }
+  ]
+ },
+ "files": [
+  {
+   "path": "app/pricing.py",
+   "change_type": "modify",
+   "diff": "--- a/app/pricing.py\n+++ b/app/pricing.py\n@@ -37,10 +37,8 @@\n     percent = PERCENT_DISCOUNTS.get(code.upper())\n     if percent is None:\n         return subtotal\n-    # BUG: subtracts the percent as an absolute currency amount instead of\n-    # taking that percentage off the subtotal.\n-    discounted = subtotal - percent\n-    return round(discounted, 2)\n+    discounted = subtotal * (1 - percent / 100)\n+    return max(0.0, round(discounted, 2))\n \n \n def order_total(items: list[LineItem], discount_code: str | None = None) -> float:\n",
+   "before_content": "\"\"\"Order pricing for the shopfront demo.\"\"\"\n\nfrom __future__ import annotations\n\nfrom dataclasses import dataclass\n\n\n@dataclass(frozen=True)\nclass LineItem:\n    sku: str\n    unit_price: float\n    quantity: int\n\n    @property\n    def subtotal(self) -> float:\n        return round(self.unit_price * self.quantity, 2)\n\n\nPERCENT_DISCOUNTS = {\n    \"SAVE10\": 10,\n    \"SAVE20\": 20,\n    \"HALF\": 50,\n}\n\n\ndef cart_subtotal(items: list[LineItem]) -> float:\n    return round(sum(item.subtotal for item in items), 2)\n\n\ndef apply_discount(subtotal: float, code: str | None) -> float:\n    \"\"\"Apply a percentage discount code to a subtotal.\n\n    Returns the discounted total, never below zero.\n    \"\"\"\n    if not code:\n        return subtotal\n    percent = PERCENT_DISCOUNTS.get(code.upper())\n    if percent is None:\n        return subtotal\n    # BUG: subtracts the percent as an absolute currency amount instead of\n    # taking that percentage off the subtotal.\n    discounted = subtotal - percent\n    return round(discounted, 2)\n\n\ndef order_total(items: list[LineItem], discount_code: str | None = None) -> float:\n    return apply_discount(cart_subtotal(items), discount_code)\n",
+   "after_content": "\"\"\"Order pricing for the shopfront demo.\"\"\"\n\nfrom __future__ import annotations\n\nfrom dataclasses import dataclass\n\n\n@dataclass(frozen=True)\nclass LineItem:\n    sku: str\n    unit_price: float\n    quantity: int\n\n    @property\n    def subtotal(self) -> float:\n        return round(self.unit_price * self.quantity, 2)\n\n\nPERCENT_DISCOUNTS = {\n    \"SAVE10\": 10,\n    \"SAVE20\": 20,\n    \"HALF\": 50,\n}\n\n\ndef cart_subtotal(items: list[LineItem]) -> float:\n    return round(sum(item.subtotal for item in items), 2)\n\n\ndef apply_discount(subtotal: float, code: str | None) -> float:\n    \"\"\"Apply a percentage discount code to a subtotal.\n\n    Returns the discounted total, never below zero.\n    \"\"\"\n    if not code:\n        return subtotal\n    percent = PERCENT_DISCOUNTS.get(code.upper())\n    if percent is None:\n        return subtotal\n    discounted = subtotal * (1 - percent / 100)\n    return max(0.0, round(discounted, 2))\n\n\ndef order_total(items: list[LineItem], discount_code: str | None = None) -> float:\n    return apply_discount(cart_subtotal(items), discount_code)\n",
+   "lines_added": 2,
+   "lines_removed": 4,
+   "applied": true
+  },
+  {
+   "path": "tests/test_pricing.py",
+   "change_type": "modify",
+   "diff": "--- a/tests/test_pricing.py\n+++ b/tests/test_pricing.py\n@@ -15,3 +15,9 @@\n \n def test_percentage_discount_on_large_order():\n     assert order_total(_items(), \"SAVE20\") == 80.0\n+\n+\n+def test_percentage_discount_on_small_order():\n+    small_items = [LineItem(\"C\", 10.0, 1)]\n+    assert order_total(small_items, \"SAVE20\") == 8.0\n+\n",
+   "before_content": "from app.pricing import LineItem, cart_subtotal, order_total\n\n\ndef _items():\n    return [LineItem(\"A\", 50.0, 1), LineItem(\"B\", 25.0, 2)]\n\n\ndef test_subtotal():\n    assert cart_subtotal(_items()) == 100.0\n\n\ndef test_no_discount():\n    assert order_total(_items()) == 100.0\n\n\ndef test_percentage_discount_on_large_order():\n    assert order_total(_items(), \"SAVE20\") == 80.0\n",
+   "after_content": "from app.pricing import LineItem, cart_subtotal, order_total\n\n\ndef _items():\n    return [LineItem(\"A\", 50.0, 1), LineItem(\"B\", 25.0, 2)]\n\n\ndef test_subtotal():\n    assert cart_subtotal(_items()) == 100.0\n\n\ndef test_no_discount():\n    assert order_total(_items()) == 100.0\n\n\ndef test_percentage_discount_on_large_order():\n    assert order_total(_items(), \"SAVE20\") == 80.0\n\n\ndef test_percentage_discount_on_small_order():\n    small_items = [LineItem(\"C\", 10.0, 1)]\n    assert order_total(small_items, \"SAVE20\") == 8.0\n\n",
+   "lines_added": 6,
+   "lines_removed": 0,
+   "applied": true
+  }
+ ],
+ "total_added": 8,
+ "total_removed": 4,
+ "grade": {
+  "passed": true,
+  "build_ok": true,
+  "lint_ok": true,
+  "tests_ok": true,
+  "security_ok": true,
+  "regression": false,
+  "repair_iterations": 0,
+  "judge_score": 100,
+  "detail": {
+   "run_id": "5816f0ef-5019-4c4c-a3d8-410398065ecf",
+   "task_id": "2ace0219-335e-4e55-bd03-bbb166d6037b",
+   "run_status": "succeeded",
+   "changed_files": [
+    "app/pricing.py",
+    "tests/test_pricing.py"
+   ],
+   "gates": {
+    "build_ok": true,
+    "lint_ok": true,
+    "hidden_tests_ok": true,
+    "regression_ok": true
+   },
+   "invariants": {
+    "files_changed:app/pricing.py": true,
+    "files_not_changed:app/api.py": true,
+    "file_contains:app/pricing.py": true
+   },
+   "high_security_findings": 0
+  }
+ }
+}

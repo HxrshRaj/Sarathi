@@ -1,5 +1,6 @@
 "use client";
 
+import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 
 import { API_BASE } from "@/lib/api";
@@ -26,6 +27,7 @@ export function WakeNotice({ label = "Loading" }: { label?: string }) {
 
 /** Thin banner shown while the API doesn't answer /api/health. */
 export function WakeBanner() {
+  const onDemo = usePathname() === "/demo"; // the demo is built into the site and needs no API
   const [state, setState] = useState<"checking" | "slow" | "up" | "down">("checking");
   useEffect(() => {
     let cancelled = false;
@@ -63,6 +65,7 @@ export function WakeBanner() {
           : "border-b border-warn/40 bg-warn/10 px-6 py-2 text-xs text-warn"
       }
     >
+      {onDemo ? "This demo is ready to use. Only sign-in is affected: " : ""}
       {state === "down"
         ? "The API isn't answering. It may be over its free-tier limits; try again later."
         : "Waking the free API server (it sleeps after 15 idle minutes). This takes up to a minute…"}
