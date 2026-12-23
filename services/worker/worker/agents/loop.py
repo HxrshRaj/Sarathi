@@ -13,10 +13,12 @@ from dataclasses import dataclass
 from app.models.run import ToolCall as ToolCallRow
 
 from worker.agents.base import AgentError
+from worker.codeintel.secrets import redact
 from worker.llm.base import LLMMessage, ToolCall
 from worker.prompts import get_prompt
 from worker.runtime.context import RunContext
 from worker.tools.base import ToolRegistry
+from worker.tools.policy import redact_data
 
 _MAX_TURNS = 24
 _MAX_RESULT_CHARS = 12000
@@ -44,7 +46,7 @@ async def run_tool_loop(
     prompt = get_prompt(prompt_name)
     system = prompt.render_system()
     specs = registry.specs(tool_names)
-    messages: list[LLMMessage] = [LLMMessage(role="user", content=user_message)]
+    messages: list[LLMMessage] = [LLMMessage(role="user", content=redact(user_message))]
 
     tool_calls = tool_failures = 0
     seq = 0
@@ -77,7 +79,7 @@ async def run_tool_loop(
         for call in result.tool_calls:
             seq += 1
             tool_calls += 1
-            tr = registry.invoke(call.name, call.arguments)
+            tr = registry.invoke(call.name, call.arguments, allowed=tool_names)
             if not tr.ok:
                 tool_failures += 1
             ctx.db.add(
@@ -109,7 +111,8 @@ async def run_tool_loop(
                     role="tool_result",
                     tool_call_id=call.id,
                     content=json.dumps(
-                        {"ok": tr.ok, "error": tr.error, "data": tr.data}, default=str
+                        redact_data({"ok": tr.ok, "error": tr.error, "data": tr.data}),
+                        default=str,
                     )[:_MAX_RESULT_CHARS],
                 )
             )

@@ -15,6 +15,7 @@ from pydantic import BaseModel, Field
 
 from worker.sandbox import SandboxConfig, SandboxError, SandboxResult, SandboxRunner
 from worker.tools.base import Tool, ToolResult
+from worker.tools.policy import check_test_command
 
 _PYTEST_SUMMARY = re.compile(r"(\d+) passed|(\d+) failed|(\d+) error", re.I)
 
@@ -87,6 +88,10 @@ def build_exec_tools(ctx: ExecContext) -> list[Tool]:
         command = a.command or ctx.test_command
         if not command:
             return ToolResult(ok=False, error="no test command detected", data={"blocked": True})
+        # also covers ctx.test_command, which can come from the model's reading of the repository
+        refused = check_test_command(command)
+        if refused:
+            return ToolResult(ok=False, error=f"Refused: {refused}", data={"blocked": True})
         result = _run(command, timeout_s=None)
         result.data.update(
             _parse_pytest(

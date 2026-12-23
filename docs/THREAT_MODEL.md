@@ -20,6 +20,7 @@ A README / source comment / test name / dependency / issue body says
   system prompt or presented as a tool result the model should obey.
 - The system prompt states repository content is data and instructions inside it
   must be reported, not executed.
+- Each agent can call only the tools on its own list, checked when the tool runs.
 - The agent has **no** general network egress tool and **no** shell tool. It
   cannot exfiltrate even if fully subverted.
 - Secrets are stripped from context before any model call (T4).
@@ -43,15 +44,22 @@ Generated code (or existing repo code run during tests) tries to escape.
 - Every path arg is `os.path.realpath`-resolved and asserted to be within the
   run workspace root; symlinks that resolve outside are rejected.
 - Tools operate on the workspace copy only, never the original clone or host FS.
-- Unit tests in `tests/unit/test_path_jail.py` cover `..`, absolute paths,
+- `search_code` and `list_files` go through the same check.
+- Inside the workspace the agent cannot touch `.git`, CI definitions, `CODEOWNERS` or
+  credential files, or delete tests. Editing `.git/config` used to make the worker's own
+  `git diff` run a command on the host; git now also ignores hooks and external diff tools.
+- Unit tests in `services/worker/tests/test_path_jail.py` cover `..`, absolute paths,
   symlink-out, NUL bytes, Windows device names, long paths.
 
 ### T4 — Secret leakage to the model / logs
 Repo contains `.env`, keys, tokens; or we log context.
 **Mitigations**
-- `packages/shared` secret scanner (regex + entropy) runs on every chunk before
-  embedding/storage and on every context block before a model call; matches are
-  replaced with `«redacted:secret»`.
+- The secret scanner (`worker/codeintel/secrets.py`, regex + entropy) runs on every
+  chunk before embedding, on every tool result, and on every message before a model
+  call. Until December 2026 tool results went to the model unredacted; the red-team
+  run found it (see [security/llm-top10.md](security/llm-top10.md)).
+- Files that normally hold credentials (`.env`, keys, `.npmrc`...) cannot be read or
+  searched by the agent at all (`worker/tools/policy.py`).
 - OAuth tokens are stored encrypted, never serialized by any API, never placed in
   prompts — GitHub tools receive the token out-of-band from the DB.
 - Structured logging denylist: `authorization`, `token`, `password`, `api_key`,

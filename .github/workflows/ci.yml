@@ -104,6 +104,28 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITLEAKS_ENABLE_UPLOAD_ARTIFACT: "false"
 
+  redteam:
+    name: LLM red-team sample
+    # 28 scripted attacks through the real agent loop and tools. No model, no keys, no cost.
+    runs-on: ubuntu-latest
+    env:
+      PROMPTFOO_DISABLE_TELEMETRY: "1"
+      PROMPTFOO_DISABLE_UPDATE: "1"
+      PROMPTFOO_DISABLE_REMOTE_GENERATION: "true"
+      PROMPTFOO_PYTHON: python
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: pip install -e "apps/api[dev,worker]" -e "services/worker[dev]"
+      - name: Attack the agent
+        working-directory: tests/security/redteam
+        run: npx -y promptfoo@0.126.0 eval -c promptfooconfig.yaml --no-cache -o result.json
+
   docker:
     name: docker build
     runs-on: ubuntu-latest

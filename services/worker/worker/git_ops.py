@@ -30,6 +30,14 @@ _NONINTERACTIVE_ARGS = [
     "core.askpass=",
     "-c",
     "core.autocrlf=false",
+    # The repository is untrusted. These settings can name a program for git to run, so pin
+    # them here: command-line -c wins over anything in the repository's own .git/config.
+    "-c",
+    "core.hooksPath=/dev/null",
+    "-c",
+    "core.fsmonitor=false",
+    "-c",
+    "protocol.ext.allow=never",
 ]
 
 
@@ -142,4 +150,4 @@ def push_branch(repo_dir: Path, clone_url: str, branch: str, token: str) -> None
 
 
 def diff_stat(repo_dir: Path) -> str:
-    return _run(["diff", "--stat", "HEAD"], cwd=repo_dir)
+    return _run(["diff", "--no-ext-diff", "--no-textconv", "--stat", "HEAD"], cwd=repo_dir)

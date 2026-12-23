@@ -328,7 +328,7 @@ def _judge(bench: Benchmark, workspace: Path | None, model: str) -> int | None:
     try:
         from worker.git_ops import _run as git_run
 
-        diff = git_run(["diff", "HEAD~1", "HEAD"], cwd=workspace)[:12000]
+        diff = git_run(["diff", "--no-ext-diff", "HEAD~1", "HEAD"], cwd=workspace)[:12000]
     except Exception:  # noqa: BLE001
         return None
     try:

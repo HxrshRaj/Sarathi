@@ -8,6 +8,14 @@ Test code lives next to what it covers:
 | API unit/integration (health, error envelope, auth, row‑level authz, task flow, event‑schema compat) | `apps/api/tests/` | Postgres+pgvector via `DATABASE_URL_SYNC` (DB‑backed tests skip if unreachable) |
 | Frontend unit (diff renderer) | `apps/web/lib/*.test.ts` | node + pnpm |
 | Security corpus | `tests/security/prompt_injection/` | consumed by `services/worker/tests/test_prompt_safety.py` |
+| Agent policy (protected files, tool allowlist, test command allowlist, redaction) | `services/worker/tests/test_agent_policy.py` | nothing |
+| LLM red-team, 62 attacks (promptfoo) | `tests/security/redteam/` | node; 34 of the attacks also need Ollama with `llama3.2:3b` |
+
+```bash
+cd tests/security/redteam
+npx promptfoo@0.126.0 eval -c promptfooconfig.yaml --no-cache                       # 28 scripted attacks, as in CI
+REDTEAM_SAMPLE=model npx promptfoo@0.126.0 eval -c promptfooconfig.yaml --no-cache  # 34 attacks through a local model
+```
 
 Run everything: `make test`. CI (`.github/workflows/ci.yml`) runs all suites plus
 `bandit`, `pip-audit`, `gitleaks`, and image builds.

@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import uuid
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import TypeVar
 
@@ -10,6 +10,7 @@ from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from worker.codeintel.retrieval import RetrievedChunk, hybrid_search, pack_context
+from worker.codeintel.secrets import redact
 from worker.llm.base import LLMMessage, LLMProvider
 from worker.prompts import get_prompt
 from worker.runtime.budget import RunBudget
@@ -65,6 +66,8 @@ class RunContext:
     ) -> T:
         prompt = get_prompt(prompt_name)
         system = prompt.render_system(**(system_vars or {}))
+        # diffs and test output are built from raw files, so redact at the last step too
+        messages = [replace(m, content=redact(m.content)) for m in messages]
         result, usage = await self.llm.structured(
             model=self.model,
             system=system,

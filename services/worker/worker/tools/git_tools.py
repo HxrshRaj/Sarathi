@@ -15,8 +15,8 @@ class NoArgs(BaseModel):
 def build_git_tools(workspace: Path) -> list[Tool]:
     def git_diff(_a: NoArgs) -> ToolResult:
         try:
-            patch = _run(["diff", "HEAD"], cwd=workspace)
-            stat = _run(["diff", "--stat", "HEAD"], cwd=workspace)
+            patch = _run(["diff", "--no-ext-diff", "--no-textconv", "HEAD"], cwd=workspace)
+            stat = _run(["diff", "--no-ext-diff", "--no-textconv", "--stat", "HEAD"], cwd=workspace)
         except GitError as exc:
             return ToolResult(ok=False, error=str(exc))
         return ToolResult(ok=True, data={"diff": patch[:60000], "stat": stat})
